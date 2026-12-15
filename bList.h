@@ -1,46 +1,44 @@
 #pragma once
 
+// Taken from dbalatoni13/nfsmw
+
 struct bNode
 {
 	bNode* Next;
 	bNode* Prev;
 
-	bNode* GetNext()
-	{
+	bNode* GetNext() {
 		return Next;
 	}
 
-	bNode* GetPrev()
-	{
+	bNode* GetPrev() {
 		return Prev;
 	}
 
-	void Remove()
-	{
-		Prev->Next = Next;
-		Next->Prev = Prev;
-	}
-
-	void AddAfter(bNode *insert_point)
-	{
-		if (!insert_point) return;
-
+	bNode* AddBefore(bNode* insert_point) {
+		bNode* new_prev = insert_point->Prev;
+		new_prev->Next = this;
 		insert_point->Prev = this;
-		insert_point->Next = Next;
-		
-		Next->Prev = insert_point;
-		Next = insert_point;
+		this->Prev = new_prev;
+		this->Next = insert_point;
+		return this;
 	}
 
-	void AddBefore(bNode *insert_point)
-	{
-		if (!insert_point) return;
-
+	bNode* AddAfter(bNode* insert_point) {
+		bNode* new_next = insert_point->Next;
 		insert_point->Next = this;
-		insert_point->Prev = Prev;
+		new_next->Prev = this;
+		this->Prev = insert_point;
+		this->Next = new_next;
+		return this;
+	}
 
-		Prev->Next = insert_point;
-		Prev = insert_point;
+	bNode* Remove() {
+		bNode* next_node = this->Next;
+		bNode* prev_node = this->Prev;
+		prev_node->Next = next_node;
+		next_node->Prev = prev_node;
+		return this;
 	}
 };
 
@@ -56,83 +54,101 @@ struct bTNode : bNode
 	{
 		return (T*)bNode::GetPrev();
 	}
-	/*
-	void Remove()
+	
+	T* AddBefore(T* insert_point)
 	{
-		bNode::Remove();
+		return (T*)bNode::AddBefore(insert_point);
 	}
 
-	void AddAfter(T *insert_point)
+	T* AddAfter(T* insert_point)
 	{
-		bNode::AddAfter(insert_point);
+		return (T*)bNode::AddAfter(insert_point);
 	}
 
-	void AddBefore(T *insert_point)
+	T* Remove()
 	{
-		bNode::AddBefore(insert_point);
-	}*/
+		return (T*)bNode::Remove();
+	}
 };
 
 struct bList
 {
 	bNode HeadNode;
 
-	void InitList()
-	{
+	bList() {
 		HeadNode.Next = &HeadNode;
 		HeadNode.Prev = &HeadNode;
 	}
+	~bList() {}
 
-	bool IsEmpty()
+	void InitList()
 	{
-		return HeadNode.Next == &HeadNode;
+		this->HeadNode.Next = &this->HeadNode;
+		this->HeadNode.Prev = &this->HeadNode;
 	}
 
-	bNode *GetHead()
+	int IsEmpty()
 	{
-		return HeadNode.Next;
+		return static_cast<int>(this->HeadNode.GetNext() == &this->HeadNode);
 	}
 
-	bNode *GetTail()
+	bNode* EndOfList()
 	{
-		return HeadNode.Prev;
+		return &this->HeadNode;
 	}
 
-	void AddBefore(bNode *insert_point, bNode *node)
+	bNode* GetHead()
 	{
-		node->AddBefore(insert_point);
+		return this->HeadNode.GetNext();
 	}
 
-	void AddAfter(bNode* insert_point, bNode* node)
+	bNode* GetTail()
 	{
-		node->AddAfter(insert_point);
+		return this->HeadNode.GetPrev();
 	}
 
-	void AddHead(bNode* node)
+	bNode* AddHead(bNode* node)
 	{
-		node->AddAfter(&HeadNode);
+		return node->AddAfter(&this->HeadNode);
 	}
 
-	void AddTail(bNode* node)
+	bNode* AddTail(bNode* node)
 	{
-		node->AddBefore(&HeadNode);
+		return node->AddBefore(&this->HeadNode);
 	}
 
-	void Remove(bNode* node)
+	bNode* AddBefore(bNode* insert_point, bNode* node)
 	{
-		node->Remove();
+		return node->AddBefore(insert_point);
 	}
 
-	void RemoveHead()
+	bNode* AddAfter(bNode* insert_point, bNode* node)
 	{
-		if (!IsEmpty())
-			Remove(GetHead());
+		return node->AddAfter(insert_point);
 	}
 
-	void RemoveTail()
+	bNode* Remove(bNode* node)
 	{
-		if (!IsEmpty())
-			Remove(GetTail());
+		return node->Remove();
+	}
+
+	bNode* RemoveHead()
+	{
+		return this->GetHead()->Remove();
+	}
+	bNode* RemoveTail()
+	{
+		return this->GetTail()->Remove();
+	}
+
+	int IsInList(bNode* node)
+	{
+		return this->TraversebList(node);
+	}
+
+	int CountElements()
+	{
+		return TraversebList(nullptr);
 	}
 
 	int TraversebList(bNode* match_node)
@@ -151,21 +167,16 @@ struct bList
 		if (match_node) return 0;
 		return result;
 	}
-
-	int IsInList(bNode *node)
-	{
-		return TraversebList(node);
-	}
-
-	int CountElements()
-	{
-		return TraversebList(nullptr);
-	}
 };
 
 template <typename T>
 struct bTList : bList
 {
+	T* EndOfList()
+	{
+		return (T*)bList::EndOfList();
+	}
+
 	T* GetHead()
 	{
 		return (T*)bList::GetHead();
@@ -174,5 +185,28 @@ struct bTList : bList
 	T* GetTail()
 	{
 		return (T*)bList::GetTail();
+	}
+
+	T* Remove(bNode* node)
+	{
+		return (T*)bList::Remove(node);
+	}
+
+	T* RemoveHead()
+	{
+		return (T*)bList::RemoveHead();
+	}
+
+	T* RemoveTail()
+	{
+		return (T*)bList::RemoveTail();
+	}
+
+	void DeleteAllElements()
+	{
+		while (!this->IsEmpty())
+		{
+			delete this->RemoveHead();
+		}
 	}
 };

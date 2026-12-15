@@ -3,13 +3,13 @@
 #include "stdio.h"
 #include "InGameFunctions.h"
 
-int __fastcall FEShoppingCartItem_GetCarPartCatHash(DWORD* _this, int EDX_Unused, int CarSlotID)
+int __fastcall FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem* _this, int EDX_Unused, int CarSlotID)
 {
     int result;
 
     // Get CarType Info
-    void* FECarRecord = *(void**)_FECarRecord;
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
     switch (CarSlotID)
     {
@@ -177,8 +177,8 @@ unsigned int FEShoppingCartItem_GetPerfPkgCatHash(int PerfPkgType)
     unsigned int result; // eax
 
     // Get CarType Info
-    void* FECarRecord = *(void**)_FECarRecord;
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
     result = 0;
     switch (PerfPkgType)
@@ -199,7 +199,7 @@ unsigned int FEShoppingCartItem_GetPerfPkgCatHash(int PerfPkgType)
         result = CarConfigs[CarTypeID].Names.PerformanceEngine;
         break;
     case 5:
-        result = CarCustomizeManager_IsTurbo((DWORD*)_gCarCustomizeManager)
+        result = CarCustomizeManager_IsTurbo(gCarCustomizeManager)
             ? CarConfigs[CarTypeID].Names.PerformanceTurbo
             : CarConfigs[CarTypeID].Names.PerformanceSupercharger;
         break;
@@ -217,8 +217,8 @@ unsigned int FEShoppingCartItem_GetPerfPkgLevelHash(int PerfPkgType, int PerfPkg
     unsigned int result; // eax
 
     // Get CarType Info
-    void* FECarRecord = *(void**)_FECarRecord;
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
     switch (PerfPkgType)
     {
@@ -373,7 +373,7 @@ unsigned int FEShoppingCartItem_GetPerfPkgLevelHash(int PerfPkgType, int PerfPkg
         }
         break;
     case 5: // Turbo/Supercharger
-        if (CarCustomizeManager_IsTurbo((DWORD*)_gCarCustomizeManager))
+        if (CarCustomizeManager_IsTurbo(gCarCustomizeManager))
         {
             switch (PerfPkgLevel)
             {
@@ -471,9 +471,9 @@ unsigned int FEShoppingCartItem_GetPerfPkgLevelHash(int PerfPkgType, int PerfPkg
     return result;
 }
 
-void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void* EDX_Unused)
+void __fastcall FEShoppingCartItem_DrawPartName(FEShoppingCartItem* cartItem, void* EDX_Unused)
 {
-    int SelectablePart; // esi
+    SelectablePart* TheSelectablePart; // esi
     int PerfPkgType; // ebx
     int PerfPkgLevel; // esi
     int PerfPkgRealLevel; // esi
@@ -481,18 +481,18 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
     DWORD PaintTypeNameHash; // ebp
     DWORD PaintBrandNameHash; // eax
     DWORD SpeechColourNameHash; // eax MAPDST
-    int RightDoorNumberLeft; // ebx
-    int RightDoorNumberRight; // eax
-    DWORD* RightDoorNumberLeftPart; // ebp
-    DWORD* RightDoorNumberRightPart; // ebx
+    ShoppingCartItem* RightDoorNumberLeft; // ebx
+    ShoppingCartItem* RightDoorNumberRight; // eax
+    CarPart* RightDoorNumberLeftPart; // ebp
+    CarPart* RightDoorNumberRightPart; // ebx
     DWORD SlotNameHash; // ebx
     const char* Decals; // eax MAPDST
     int PartNameBufLen; // eax
-    DWORD* CartItemName; // ebx MAPDST
+    FEString* CartItemName; // ebx MAPDST
     DWORD CarSlotID; // esi MAPDST
     DWORD PartCategoryNameHash; // eax MAPDST
     const char* PartCategoryName; // eax MAPDST
-    DWORD* ThePartInCart; // ebx MAPDST
+    CarPart* ThePartInCart; // ebx MAPDST
     int CurrLanguage; // eax MAPDST
     DWORD PartNameHash; // eax MAPDST
     const char* PaintTypeName; // [esp-8h] [ebp-5Ch] MAPDST
@@ -507,30 +507,30 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
     int InnerRadius; // [esp-4h] [ebp-58h] MAPDST
     char PartNameBuf[64]; // [esp+14h] [ebp-40h] BYREF
 
-    SelectablePart = *(DWORD*)(*((DWORD*)FEShoppingCartItem + 21) + 12);
-    if (!*(BYTE*)(SelectablePart + 28))
+    TheSelectablePart = cartItem->TheItem->ToBuy;
+    if (!TheSelectablePart->PerformancePkg)
     {
-        switch (*(DWORD*)(SelectablePart + 16))
+        switch ((DWORD)TheSelectablePart->CarSlotID)
         {
         case CARSLOTID_SPOILER:
         case CARSLOTID_ROOF:
         case CARSLOTID_HOOD:
-            ThePartInCart = *(DWORD**)(SelectablePart + 12);
+            ThePartInCart = TheSelectablePart->ThePart;
             if (!CarPart_HasAppliedAttribute(ThePartInCart, CT_bStringHash("CARBONFIBRE")))
                 goto LABEL_68;
-            ThePartInCart = *(DWORD**)(SelectablePart + 12);
+            ThePartInCart = TheSelectablePart->ThePart;
             if (!CarPart_GetAppliedAttributeIParam(ThePartInCart, CT_bStringHash("CARBONFIBRE"), 0))
                 goto LABEL_68;
             CurrLanguage = GetCurrentLanguage();
-            ThePartInCart = *(DWORD**)(SelectablePart + 12);
-            CartItemName = *((DWORD**)FEShoppingCartItem + 11);
-            CarSlotID = *(DWORD*)(SelectablePart + 16);
+            ThePartInCart = TheSelectablePart->ThePart;
+            CartItemName = cartItem->pTitle;
+            CarSlotID = TheSelectablePart->CarSlotID;
             if (CurrLanguage == 1)
             {
                 PartNameHash = CarPart_GetAppliedAttributeUParam(ThePartInCart, CT_bStringHash("LANGUAGEHASH"), 0);
                 PartName = GetLocalizedString(PartNameHash);
                 PartMaterialName = GetLocalizedString(0x5415B874);// CARBON
-                PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                 PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                 FEPrintf_obj(CartItemName, "%s : %s %s", PartCategoryName, PartMaterialName, PartName);
             }
@@ -539,21 +539,21 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
                 PartNameHash = CarPart_GetAppliedAttributeUParam(ThePartInCart, CT_bStringHash("LANGUAGEHASH"), 0);
                 PartName = GetLocalizedString(PartNameHash);
                 PartMaterialName = GetLocalizedString(0x5415B874);// CARBON
-                PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                 PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                 FEPrintf_obj(CartItemName, "%s: %s %s", PartCategoryName, PartMaterialName, PartName);
             }
             return;
         case CARSLOTID_FRONT_WHEEL:
         case CARSLOTID_REAR_WHEEL:
-            ThePartInCart = *(DWORD**)(SelectablePart + 12);
-            if (ThePartInCart == CarCustomizeManager_GetRealStockCarPart((DWORD*)_gCarCustomizeManager, EDX_Unused, CARSLOTID_FRONT_WHEEL))
+            ThePartInCart = TheSelectablePart->ThePart;
+            if (ThePartInCart == CarCustomizeManager_GetRealStockCarPart(gCarCustomizeManager, EDX_Unused, CARSLOTID_FRONT_WHEEL))
                 goto LABEL_66;
             PartNameHash = CarPart_GetAppliedAttributeUParam(ThePartInCart, CT_bStringHash("LANGUAGEHASH"), 0);
             if (PartNameHash) PartName = GetLocalizedString(PartNameHash);
-            else PartName = CarPart_GetName(*(DWORD**)(SelectablePart + 12));
+            else PartName = CarPart_GetName(TheSelectablePart->ThePart);
 
-            CarSlotID = *(DWORD*)(SelectablePart + 16);
+            CarSlotID = TheSelectablePart->CarSlotID;
             SlotNameHash = CarSlotID == CARSLOTID_REAR_WHEEL ? CT_bStringHash("CUSTOMIZE_REAR_WHEEL") : CT_bStringHash("CUSTOMIZE_FRONT_WHEEL");
             SlotName = GetLocalizedString(SlotNameHash);
 
@@ -568,20 +568,20 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
                 }
 
                 CurrLanguage = GetCurrentLanguage();
-                ThePartInCart = *(DWORD**)(SelectablePart + 12);
-                CartItemName = *((DWORD**)FEShoppingCartItem + 11);
+                ThePartInCart = TheSelectablePart->ThePart;
+                CartItemName = cartItem->pTitle;
                 
                 if (CurrLanguage == 1)
                 {
                     InnerRadius = (char)CarPart_GetAppliedAttributeIParam(ThePartInCart, 0xEB0101E2, 0);// INNER_RADIUS
-                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                     PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                     FEPrintf_obj(CartItemName, "%s - %s : %s %$d\"", PartCategoryName, SlotName, PartNameBuf, InnerRadius);
                 }
                 else
                 {
                     InnerRadius = (char)CarPart_GetAppliedAttributeIParam(ThePartInCart, 0xEB0101E2, 0);// INNER_RADIUS
-                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                     PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                     FEPrintf_obj(CartItemName, "%s - %s: %s %$d\"", PartCategoryName, SlotName, PartNameBuf, InnerRadius);
                 }
@@ -590,7 +590,7 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
         case CARSLOTID_BASE_PAINT:
         case CARSLOTID_PAINT_RIM:
             PaintTypeNameHash = 0xB6763CDE;         // CP_FILTER_GLOSS
-            PaintBrandNameHash = CarPart_GetAppliedAttributeUParam(*(DWORD**)(SelectablePart + 12), 0xEBB03E66, 0);// BRAND_NAME
+            PaintBrandNameHash = CarPart_GetAppliedAttributeUParam(TheSelectablePart->ThePart, 0xEBB03E66, 0);// BRAND_NAME
             
             for (int b = 0; b < PaintGroups.size(); b++)
             {
@@ -602,15 +602,15 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
             }
 
             CurrLanguage = GetCurrentLanguage();
-            ThePartInCart = *(DWORD**)(SelectablePart + 12);
-            CarSlotID = *(DWORD*)(SelectablePart + 16);
-            CartItemName = *((DWORD**)FEShoppingCartItem + 11);
+            ThePartInCart = TheSelectablePart->ThePart;
+            CarSlotID = TheSelectablePart->CarSlotID;
+            CartItemName = cartItem->pTitle;
             if (CurrLanguage == 1)
             {
                 SpeechColourNameHash = CarPart_GetAppliedAttributeUParam(ThePartInCart, CT_bStringHash("SPEECHCOLOUR"), 0);
                 SpeechColourName = GetLocalizedString(SpeechColourNameHash);
                 PaintTypeName = GetLocalizedString(PaintTypeNameHash);
-                PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                 PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                 FEPrintf_obj(CartItemName, "%s : %s %s", PartCategoryName, PaintTypeName, SpeechColourName);
             }
@@ -619,19 +619,19 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
                 SpeechColourNameHash = CarPart_GetAppliedAttributeUParam(ThePartInCart, CT_bStringHash("SPEECHCOLOUR"), 0);
                 SpeechColourName = GetLocalizedString(SpeechColourNameHash);
                 PaintTypeName = GetLocalizedString(PaintTypeNameHash);
-                PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                 PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                 FEPrintf_obj(CartItemName, "%s: %s %s", PartCategoryName, PaintTypeName, SpeechColourName);
             }
             return;
         case CARSLOTID_VINYL_LAYER0:
-            ThePartInCart = *(DWORD**)(SelectablePart + 12);
+            ThePartInCart = TheSelectablePart->ThePart;
             if (ThePartInCart)
                 goto LABEL_69;
         LABEL_66:
             CurrLanguage = GetCurrentLanguage();
-            CartItemName = *((DWORD**)FEShoppingCartItem + 11);
-            CarSlotID = *(DWORD*)(SelectablePart + 16);
+            CartItemName = cartItem->pTitle;
+            CarSlotID = TheSelectablePart->CarSlotID;
             StockHash = 0x60A662F5;                 // CO_RETURN_TO_STOCK
             if (CurrLanguage != 1)
                 goto LABEL_67;
@@ -639,16 +639,16 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
             /*
         case CARSLOTID_PAINT_RIM:                                  // PAINT_RIM
             CurrLanguage = GetCurrentLanguage();
-            ThePartInCart = *(DWORD**)(SelectablePart + 12);
-            CartItemName = *((DWORD**)FEShoppingCartItem + 11);
-            CarSlotID = *(DWORD*)(SelectablePart + 16);
+            ThePartInCart = TheSelectablePart->ThePart;
+            CartItemName = cartItem->pTitle;
+            CarSlotID = TheSelectablePart->CarSlotID;
             if (CurrLanguage == 1)
             {
                 SpeechColourNameHash = CarPart_GetAppliedAttributeUParam(ThePartInCart, CT_bStringHash("SPEECHCOLOUR"), 0);
                 PartName = GetLocalizedString(SpeechColourNameHash);
                 PartMaterialName = GetLocalizedString(0xB3100A3E);// CP_FILTER_RIM
             LABEL_62:
-                PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                 PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                 FEPrintf_obj(CartItemName, "%s : %s %s", PartCategoryName, PartMaterialName, PartName);
             }
@@ -658,7 +658,7 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
                 PartName = GetLocalizedString(SpeechColourNameHash);
                 PartMaterialName = GetLocalizedString(0xB3100A3E);
             LABEL_64:
-                PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                 PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                 FEPrintf_obj(CartItemName, "%s: %s %s", PartCategoryName, PartMaterialName, PartName);
             }
@@ -708,13 +708,13 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
         case CARSLOTID_DECAL_RIGHT_QUARTER_TEX5:
         case CARSLOTID_DECAL_RIGHT_QUARTER_TEX6:
         case CARSLOTID_DECAL_RIGHT_QUARTER_TEX7:
-            ThePartInCart = *(DWORD**)(SelectablePart + 12);
+            ThePartInCart = TheSelectablePart->ThePart;
             if (ThePartInCart)
             {
                 CarPart_GetAppliedAttributeUParam(ThePartInCart, 0xEBB03E66, 0);// BRAND_NAME
-                ThePartInCart = *(DWORD**)(SelectablePart + 12);
+                ThePartInCart = TheSelectablePart->ThePart;
                 CarPart_GetAppliedAttributeUParam(ThePartInCart, CT_bStringHash("NAME"), 0);
-                switch (*(DWORD*)(SelectablePart + 16))
+                switch ((DWORD)TheSelectablePart->CarSlotID)
                 {
                 case CARSLOTID_DECAL_FRONT_WINDOW_TEX0:
                 case CARSLOTID_DECAL_REAR_WINDOW_TEX0:
@@ -778,14 +778,14 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
                     //goto LABEL_45;
                 LABEL_45:
                     CurrLanguage = GetCurrentLanguage();
-                    ThePartInCart = *(DWORD**)(SelectablePart + 12);
-                    CartItemName = *((DWORD**)FEShoppingCartItem + 11);
-                    CarSlotID = *(DWORD*)(SelectablePart + 16);
+                    ThePartInCart = TheSelectablePart->ThePart;
+                    CartItemName = cartItem->pTitle;
+                    CarSlotID = TheSelectablePart->CarSlotID;
                     if (CurrLanguage == 1)
                     {
                         PartName = CarPart_GetName(ThePartInCart);
                         SlotName = GetLocalizedString(SlotNameHash);
-                        PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                        PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                         PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                         Decals = GetLocalizedString(0x955980BC);// CO_DECALS
                         FEPrintf_obj(CartItemName, "%s : %s %s %s", Decals, PartCategoryName, SlotName, PartName);
@@ -794,7 +794,7 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
                     {
                         PartName = CarPart_GetName(ThePartInCart);
                         SlotName = GetLocalizedString(SlotNameHash);
-                        PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                        PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                         PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                         Decals = GetLocalizedString(0x955980BC);
                         FEPrintf_obj(CartItemName, "%s: %s %s %s", Decals, PartCategoryName, SlotName, PartName);
@@ -802,13 +802,13 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
                     break;
                 default:
                     CurrLanguage = GetCurrentLanguage();
-                    ThePartInCart = *(DWORD**)(SelectablePart + 12);
-                    CartItemName = *((DWORD**)FEShoppingCartItem + 11);
-                    CarSlotID = *(DWORD*)(SelectablePart + 16);
+                    ThePartInCart = TheSelectablePart->ThePart;
+                    CartItemName = cartItem->pTitle;
+                    CarSlotID = TheSelectablePart->CarSlotID;
                     if (CurrLanguage == 1)
                     {
                         PartName = CarPart_GetName(ThePartInCart);
-                        PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                        PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                         PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                         Decals = GetLocalizedString(0x955980BC);
                         FEPrintf_obj(CartItemName, "%s : %s %s", Decals, PartCategoryName, PartName);
@@ -816,7 +816,7 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
                     else
                     {
                         PartName = CarPart_GetName(ThePartInCart);
-                        PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                        PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                         PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                         Decals = GetLocalizedString(0x955980BC);
                         FEPrintf_obj(CartItemName, "%s: %s %s", Decals, PartCategoryName, PartName);
@@ -827,12 +827,12 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
             else
             {
                 CurrLanguage = GetCurrentLanguage();
-                CartItemName = *((DWORD**)FEShoppingCartItem + 11);
-                CarSlotID = *(DWORD*)(SelectablePart + 16);
+                CartItemName = cartItem->pTitle;
+                CarSlotID = TheSelectablePart->CarSlotID;
                 if (CurrLanguage == 1)
                 {
                     RemoveDecal = GetLocalizedString(0x7177DC17);
-                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                     PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                     Decals = GetLocalizedString(0x955980BC);
                     FEPrintf_obj(CartItemName, "%s : %s - %s", Decals, PartCategoryName, RemoveDecal);
@@ -840,7 +840,7 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
                 else
                 {
                     RemoveDecal = GetLocalizedString(0x7177DC17);
-                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                     PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                     Decals = GetLocalizedString(0x955980BC);
                     FEPrintf_obj(CartItemName, "%s: %s - %s", Decals, PartCategoryName, RemoveDecal);
@@ -848,22 +848,22 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
             }
             return;
         case CARSLOTID_DECAL_RIGHT_DOOR_TEX6:
-            RightDoorNumberLeft = CarCustomizeManager_IsPartTypeInCart_ID((DWORD*)_gCarCustomizeManager, 113);
-            RightDoorNumberRight = CarCustomizeManager_IsPartTypeInCart_ID((DWORD*)_gCarCustomizeManager, 114);
+            RightDoorNumberLeft = CarCustomizeManager_IsPartTypeInCart_ID(gCarCustomizeManager, CARSLOTID_DECAL_RIGHT_DOOR_TEX6);
+            RightDoorNumberRight = CarCustomizeManager_IsPartTypeInCart_ID(gCarCustomizeManager, CARSLOTID_DECAL_RIGHT_DOOR_TEX7);
             if (!RightDoorNumberLeft || !RightDoorNumberRight)
                 return;
-            RightDoorNumberLeftPart = *(DWORD**)(*(DWORD*)(RightDoorNumberLeft + 12) + 12);
-            RightDoorNumberRightPart = *(DWORD**)(*(DWORD*)(RightDoorNumberRight + 12) + 12);
+            RightDoorNumberLeftPart = RightDoorNumberLeft->ToBuy->ThePart;
+            RightDoorNumberRightPart = RightDoorNumberRight->ToBuy->ThePart;
             if (RightDoorNumberLeftPart && RightDoorNumberRightPart)
             {
                 CurrLanguage = GetCurrentLanguage();
-                CarSlotID = *(DWORD*)(SelectablePart + 16);
-                CartItemName = *((DWORD**)FEShoppingCartItem + 11);
+                CarSlotID = TheSelectablePart->CarSlotID;
+                CartItemName = cartItem->pTitle;
                 if (CurrLanguage == 1)
                 {
                     RightNumberName = CarPart_GetName(RightDoorNumberRightPart);
                     LeftNumberName = CarPart_GetName(RightDoorNumberLeftPart);
-                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                     PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                     FEPrintf_obj(CartItemName, "%s : %s%s", PartCategoryName, LeftNumberName, RightNumberName);
                 }
@@ -871,15 +871,15 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
                 {
                     RightNumberName = CarPart_GetName(RightDoorNumberRightPart);
                     LeftNumberName = CarPart_GetName(RightDoorNumberLeftPart);
-                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                     PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                     FEPrintf_obj(CartItemName, "%s: %s%s", PartCategoryName, LeftNumberName, RightNumberName);
                 }
                 return;
             }
             CurrLanguage = GetCurrentLanguage();
-            CartItemName = *((DWORD**)FEShoppingCartItem + 11);
-            CarSlotID = *(DWORD*)(SelectablePart + 16);
+            CartItemName = cartItem->pTitle;
+            CarSlotID = TheSelectablePart->CarSlotID;
             StockHash = 0xBE434A38;                 // CN_REMOVE_NUMBERS
             if (CurrLanguage == 1)
             {
@@ -892,19 +892,19 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
             goto LABEL_78;
         default:
         LABEL_68:
-            ThePartInCart = *(DWORD**)(SelectablePart + 12);
+            ThePartInCart = TheSelectablePart->ThePart;
         LABEL_69:
             if (!CarPart_HasAppliedAttribute(ThePartInCart, CT_bStringHash("LANGUAGEHASH")))
             {
                 CurrLanguage = GetCurrentLanguage();
-                ThePartInCart = *(DWORD**)(SelectablePart + 12);
-                CartItemName = *((DWORD**)FEShoppingCartItem + 11);
-                CarSlotID = *(DWORD*)(SelectablePart + 16);
+                ThePartInCart = TheSelectablePart->ThePart;
+                CartItemName = cartItem->pTitle;
+                CarSlotID = TheSelectablePart->CarSlotID;
                 if (CurrLanguage == 1)
                 {
                     PartName = CarPart_GetName(ThePartInCart);
                 LABEL_76:
-                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                     PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                     FEPrintf_obj(CartItemName, "%s : %s", PartCategoryName, PartName);
                 }
@@ -912,28 +912,28 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
                 {
                     PartName = CarPart_GetName(ThePartInCart);
                 LABEL_78:
-                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                    PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                     PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                     FEPrintf_obj(CartItemName, "%s: %s", PartCategoryName, PartName);
                 }
                 return;
             }
             CurrLanguage = GetCurrentLanguage();
-            ThePartInCart = *(DWORD**)(SelectablePart + 12);
-            CartItemName = *((DWORD**)FEShoppingCartItem + 11);
-            CarSlotID = *(DWORD*)(SelectablePart + 16);
+            ThePartInCart = TheSelectablePart->ThePart;
+            CartItemName = cartItem->pTitle;
+            CarSlotID = TheSelectablePart->CarSlotID;
             if (CurrLanguage == 1)
             {
                 PartNameHash = CarPart_GetAppliedAttributeUParam(ThePartInCart, CT_bStringHash("LANGUAGEHASH"), 0);
                 PartName = GetLocalizedString(PartNameHash);
-                PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+                PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
                 PartCategoryName = GetLocalizedString(PartCategoryNameHash);
                 FEPrintf_obj(CartItemName, "%s : %s", PartCategoryName, PartName);
                 return;
             }
             PartNameHash = CarPart_GetAppliedAttributeUParam(ThePartInCart, CT_bStringHash("LANGUAGEHASH"), 0);
             PartName = GetLocalizedString(PartNameHash);
-            PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem, 0, CarSlotID);
+            PartCategoryNameHash = FEShoppingCartItem_GetCarPartCatHash(cartItem, 0, CarSlotID);
             break;
         }
 
@@ -941,8 +941,8 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
         FEPrintf_obj(CartItemName, "%s: %s", PartCategoryName, PartName);
         return;
     }
-    PerfPkgType = *(DWORD*)(SelectablePart + 24);
-    PerfPkgLevel = *(DWORD*)(SelectablePart + 20);
+    PerfPkgType = TheSelectablePart->PhysicsType;
+    PerfPkgLevel = TheSelectablePart->UpgradeLevel;
     
     switch (PerfPkgLevel)
     {
@@ -954,13 +954,13 @@ void __fastcall FEShoppingCartItem_DrawPartName(DWORD* FEShoppingCartItem, void*
         break;
     default:
         PerfPkgRealLevel = PerfPkgLevel
-            - Physics_Upgrades_GetMaxLevel((DWORD*)(_FECarRecord + 4), PerfPkgType)
+            - Physics_Upgrades_GetMaxLevel(&gCarCustomizeManager->ThePVehicle, PerfPkgType)
             + 6;
         break;
     }
 
     CurrLanguage = GetCurrentLanguage();
-    CartItemName = *((DWORD**)FEShoppingCartItem + 11);
+    CartItemName = cartItem->pTitle;
     if (CurrLanguage == 1)
     {
         PartNameHash = FEShoppingCartItem_GetPerfPkgLevelHash(PerfPkgType, PerfPkgRealLevel);

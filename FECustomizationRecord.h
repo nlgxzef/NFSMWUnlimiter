@@ -6,6 +6,7 @@
 
 #include "RideInfo.h"
 #include "Physics.h"
+#include "PresetCar.h"
 
 struct FECustomizationRecord
 {
@@ -16,16 +17,16 @@ struct FECustomizationRecord
 	int Preset;
 	unsigned __int8 Handle;
 
-	/*CarPart*/DWORD* GetInstalledPart(int cartype,	int carslotid)
+	CarPart* GetInstalledPart(int cartype,	int carslotid)
 	{
-		return CarPartDatabase_GetCarPartByIndex((DWORD*)_CarPartDB, InstalledPartIndices[carslotid]);
+		return CarPartDatabase_GetCarPartByIndex(gCarPartDB, InstalledPartIndices[carslotid]);
 	}
 
-	void SetInstalledPart(int carslotid, /*CarPart*/DWORD* part)
+	void SetInstalledPart(int carslotid, CarPart* part)
 	{
 		if (part)
 		{
-			this->InstalledPartIndices[carslotid] = CarPartDatabase_GetPartIndex((DWORD*)_CarPartDB, part);
+			this->InstalledPartIndices[carslotid] = CarPartDatabase_GetPartIndex(gCarPartDB, part);
 		}
 		else
 		{
@@ -33,10 +34,10 @@ struct FECustomizationRecord
 		}
 	}
 
-	void WriteRideIntoRecord(/*RideInfo*/DWORD* ride)
+	void WriteRideIntoRecord(RideInfo* ride)
 	{
 		int i; // r31
-		/*CarPart*/DWORD* Part; // r3
+		/*CarPart*/CarPart* Part; // r3
 
 		for (i = 0; i < CARSLOTID_NUM; ++i)
 		{
@@ -45,34 +46,41 @@ struct FECustomizationRecord
 		}
 	}
 
-	void WriteRecordIntoRide(/*RideInfo*/DWORD* ride)
+	void WriteRecordIntoRide(RideInfo* ride)
 	{
 		int i; // r31
-		/*CarPart*/DWORD* InstalledPart; // r3
+		CarPart* InstalledPart; // r3
 
 		for (i = 0; i < CARSLOTID_NUM; ++i)
 		{
-			InstalledPart = GetInstalledPart(ride[0], i);
-			RideInfo_SetPart(ride, 0, i, (DWORD)InstalledPart, 1);
+			InstalledPart = GetInstalledPart(ride->Type, i);
+			RideInfo_SetPart(ride, 0, i, InstalledPart, 1);
 		}
 	}
 };
 
+static_assert(offsetof(FECustomizationRecord, InstalledPhysics) == 0x118, "FECustomizationRecord::InstalledPhysics");
+static_assert(offsetof(FECustomizationRecord, Tunings) == 0x138, "FECustomizationRecord::Tunings");
+static_assert(offsetof(FECustomizationRecord, ActiveTuning) == 0x18C, "FECustomizationRecord::ActiveTuning");
+static_assert(offsetof(FECustomizationRecord, Preset) == 0x190, "FECustomizationRecord::Preset");
+static_assert(offsetof(FECustomizationRecord, Handle) == 0x194, "FECustomizationRecord::Handle");
+static_assert(sizeof(FECustomizationRecord) == 0x198, "FECustomizationRecord size");
 
-void __fastcall FECustomizationRecord_BecomePresitter(WORD* _FECustomizationRecord, void* EDX_Unused, BYTE* PresetCar)
+
+void __fastcall FECustomizationRecord_BecomePresitter(FECustomizationRecord* CustomizationRecord, void* EDX_Unused, PresetCar* ThePresetCar) // ThePresetCar: preset file buffer has the PresetCar layout
 {
-	int CarTypeNameHash = bStringHash((char*)PresetCar + 8);
+	int CarTypeNameHash = bStringHash(ThePresetCar->CarTypeName);
 	DWORD PartHash;
-	int CarType = CarPartDatabase_GetCarType_Game((DWORD*)_CarPartDB, CarTypeNameHash);
+	int CarType = CarPartDatabase_GetCarType_Game(gCarPartDB, CarTypeNameHash);
 
 	for (int p = 0; p < NumCarSlots; p++)
 	{
-		PartHash = ((DWORD*)PresetCar)[24 + p];
+		PartHash = ThePresetCar->PartNameHashes[p];
 		if (PartHash != 0 && PartHash != 1) // Dunno why it's not 1
 		{
-			DWORD* TheCarPart = (DWORD*)CarPartDatabase_NewGetCarPart_Hook((DWORD*)_CarPartDB, EDX_Unused, CarType, p, PartHash, 0, -1);
-			_FECustomizationRecord[p] = CarPartDatabase_GetPartIndex((DWORD*)_CarPartDB, TheCarPart);
+			CarPart* TheCarPart = CarPartDatabase_NewGetCarPart_Hook(gCarPartDB, EDX_Unused, CarType, p, PartHash, 0, -1);
+			CustomizationRecord->InstalledPartIndices[p] = CarPartDatabase_GetPartIndex(gCarPartDB, TheCarPart);
 		}
-		else _FECustomizationRecord[p] = -1;
+		else CustomizationRecord->InstalledPartIndices[p] = -1;
 	}
 }

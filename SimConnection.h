@@ -1,14 +1,14 @@
 #include "stdio.h"
 #include "InGameFunctions.h"
 
-void __declspec(naked) SimConnectionService()
+void __declspec(naked) Sim_Connection_Service_NullCheckCodeCave()
 {
 	_asm
 	{
-		mov eax, [ecx+8]
+		mov eax, [ecx]Sim_Connection.mClient
 		test eax, eax
 		jz NoService
-		mov edx, [eax]
+		mov edx, [eax]Sim_IServiceable._vptr_IServiceable
 		test edx, edx
 		jz NoService
 
@@ -17,7 +17,7 @@ void __declspec(naked) SimConnectionService()
 		push esi
 		push ecx
 		mov ecx, eax
-		call dword ptr ds: [edx+4]
+		call dword ptr ds: [edx+4] // Sim::IServiceable::OnService
 		pop esi
 		retn 4
 

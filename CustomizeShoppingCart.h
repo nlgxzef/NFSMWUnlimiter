@@ -4,7 +4,7 @@
 #include "InGameFunctions.h"
 
 // 0x7B0744
-void __declspec(naked) MyCarsBackroomShoppingCartFixCodeCave2()
+void __declspec(naked) CustomizeShoppingCart_RefreshHeader_MyCarsBackroomShoppingCartFixCodeCave()
 {
 	_asm
 	{
@@ -13,7 +13,7 @@ void __declspec(naked) MyCarsBackroomShoppingCartFixCodeCave2()
 		jz loc_7B093E // Skip marker stuff
 
 		mov edx, [_FEDatabase]
-		test byte ptr ds : [edx + 0x12C] , 1 // check if in career mode
+		test byte ptr ds : [edx]cFrontendDatabase.FEGameMode , 1 // check if in career mode (edx = FEDatabase)
 		jnz caveexit
 		mov al, byte ptr ds : [g_bTestCareerCustomization]
 		test al, al

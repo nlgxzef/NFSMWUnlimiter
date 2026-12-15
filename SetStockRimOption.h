@@ -2,31 +2,31 @@
 #include "stdio.h"
 #include "InGameFunctions.h"
 
-void __fastcall SetStockRimOption_React(DWORD* SetStockPartOption, void* EDX_Unused, const char* a4, unsigned int MessageHash, DWORD* FEObject, unsigned int param1, unsigned int param2)
+void __fastcall SetStockRimOption_React(SetStockPartOption* _SetStockPartOption, void* EDX_Unused, const char* a4, unsigned int MessageHash, DWORD* FEObject, unsigned int param1, unsigned int param2)
 {
-	DWORD* TheSelectablePart; // eax
+	SelectablePart* TheSelectablePart; // eax
 
-	TheSelectablePart = (DWORD*)SetStockPartOption[22];
-	if ((TheSelectablePart[8] & 0xF0) != 16 )
+	TheSelectablePart = _SetStockPartOption->StockPart;
+	if ((TheSelectablePart->PartState & 0xF0) != 16 )
 	{
         switch (RimsToCustomize)
         {
         case -1: // Rear
-            TheSelectablePart[4] = CARSLOTID_REAR_WHEEL;
-            CarCustomizeManager_AddToCart((DWORD*)_gCarCustomizeManager, TheSelectablePart);
+            TheSelectablePart->CarSlotID = CARSLOTID_REAR_WHEEL;
+            CarCustomizeManager_AddToCart(gCarCustomizeManager, TheSelectablePart);
             break;
         case 0: // All
         default:
-            CarCustomizeManager_AddToCart((DWORD*)_gCarCustomizeManager, TheSelectablePart);
-            TheSelectablePart[4] = CARSLOTID_REAR_WHEEL;
-            CarCustomizeManager_AddToCart((DWORD*)_gCarCustomizeManager, TheSelectablePart);
+            CarCustomizeManager_AddToCart(gCarCustomizeManager, TheSelectablePart);
+            TheSelectablePart->CarSlotID = CARSLOTID_REAR_WHEEL;
+            CarCustomizeManager_AddToCart(gCarCustomizeManager, TheSelectablePart);
             break;
         case 1: // Front
-            CarCustomizeManager_AddToCart((DWORD*)_gCarCustomizeManager, TheSelectablePart);
+            CarCustomizeManager_AddToCart(gCarCustomizeManager, TheSelectablePart);
             break;
         }
 
-		*(DWORD*)(SetStockPartOption[22] + 32) = *(DWORD*)(SetStockPartOption[22] + 32) & 0xF | 0x20;
+		_SetStockPartOption->StockPart->PartState = (eCustomizePartState)(_SetStockPartOption->StockPart->PartState & 0xF | 0x20);
 	}
 }
 

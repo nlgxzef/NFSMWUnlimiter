@@ -51,9 +51,10 @@ struct CarTypeInfo
 		return UsageType == CAR_USAGE_TYPE_TRAFFIC;
 	}
 
+	// Cop car by its types (UsageType and MemoryType Cop); CarHasDamageParts also checks its config
 	bool IsDamagableCop()
 	{
-		return IsCop() && CarMemTypeHash == CT_bStringHash("Cop") && CarTypeNameHash != CT_bStringHash("COPMIDSIZEINT");
+		return IsCop() && CarMemTypeHash == CT_bStringHash("Cop");
 	}
 
 	bool IsHeli()
@@ -72,6 +73,16 @@ struct CarTypeInfo
 		return IsSkinnable();
 	}
 };
+
+static_assert(offsetof(CarTypeInfo, CarTypeNameHash) == 0x50, "CarTypeInfo::CarTypeNameHash");
+static_assert(offsetof(CarTypeInfo, HeadlightPosition) == 0x60, "CarTypeInfo::HeadlightPosition");
+static_assert(offsetof(CarTypeInfo, Type) == 0x90, "CarTypeInfo::Type"); // DWORD index 36
+static_assert(offsetof(CarTypeInfo, UsageType) == 0x94, "CarTypeInfo::UsageType");
+static_assert(offsetof(CarTypeInfo, CarMemTypeHash) == 0x98, "CarTypeInfo::CarMemTypeHash");
+static_assert(offsetof(CarTypeInfo, MinTimeBetweenUses) == 0xA8, "CarTypeInfo::MinTimeBetweenUses");
+static_assert(offsetof(CarTypeInfo, Skinnable) == 0xC7, "CarTypeInfo::Skinnable");
+static_assert(offsetof(CarTypeInfo, DefaultBasePaint) == 0xCC, "CarTypeInfo::DefaultBasePaint");
+static_assert(sizeof(CarTypeInfo) == 0xD0, "CarTypeInfo size");
 
 CarTypeInfo* CarTypeInfoArray;
 

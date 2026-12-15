@@ -1,28 +1,28 @@
 #include "stdio.h"
 #include "InGameFunctions.h"
 
-void __fastcall eModel_ReplaceLightMaterial(DWORD* eModel, void* EDX_Unused, int NameHash, int LightMaterial)
+void __fastcall eModel_ReplaceLightMaterial(eModel* model, void* EDX_Unused, int NameHash, int LightMaterial)
 {
-    DWORD* Solid; // ecx
-    DWORD* LightMaterialTable; // eax
+    eSolid* Solid; // ecx
+    eLightMaterialEntry* LightMaterialTable; // eax
     int NumLightMaterials; // ecx
 
-    if (eModel) // Check if there is actually a model to begin with (to work around crashes)
+    if (model) // Check if there is actually a model to begin with (to work around crashes)
     {
-        Solid = (DWORD*)eModel[3];                              // eSolid
+        Solid = model->Solid;                              // eSolid
         if (Solid)
         {
             if (LightMaterial)
             {
-                LightMaterialTable = (DWORD*)Solid[15];// eLightMaterialEntry
-                NumLightMaterials = *((char*)Solid + 26);
+                LightMaterialTable = Solid->LightMaterialTable;// eLightMaterialEntry
+                NumLightMaterials = Solid->NumLightMaterials;
                 if (NumLightMaterials > 0)
                 {
                     do
                     {
-                        if (*LightMaterialTable == NameHash)
-                            LightMaterialTable[1] = LightMaterial;
-                        LightMaterialTable += 2;
+                        if (LightMaterialTable->NameHash == NameHash)
+                            LightMaterialTable->LightMaterial = (eLightMaterial*)LightMaterial;
+                        ++LightMaterialTable;
                         --NumLightMaterials;
                     } while (NumLightMaterials);
                 }

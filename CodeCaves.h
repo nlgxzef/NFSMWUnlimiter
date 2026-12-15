@@ -1,6 +1,6 @@
 #pragma once
 
-void __declspec(naked) CarCountCodeCave_PVehicle_Resource_Resource()
+void __declspec(naked) PVehicle_Resource_ctor_CarCountCodeCave()
 {
 	__asm
 	{
@@ -17,7 +17,7 @@ void __declspec(naked) CarCountCodeCave_PVehicle_Resource_Resource()
 	}
 }
 
-void __declspec(naked) CarCountCodeCave_sub_7398A0()
+void __declspec(naked) sub_7398A0_CarCountCodeCave()
 {
 	__asm
 	{
@@ -34,7 +34,7 @@ void __declspec(naked) CarCountCodeCave_sub_7398A0()
 	}
 }
 
-void __declspec(naked) CarCountCodeCave_GetCarTypeInfoFromHash()
+void __declspec(naked) GetCarTypeInfoFromHash_CarCountCodeCave()
 {
 	__asm
 	{
@@ -51,7 +51,7 @@ void __declspec(naked) CarCountCodeCave_GetCarTypeInfoFromHash()
 	}
 }
 
-void __declspec(naked) CarCountCodeCave_sub_7515D0()
+void __declspec(naked) sub_7515D0_CarCountCodeCave()
 {
 	__asm
 	{
@@ -68,7 +68,7 @@ void __declspec(naked) CarCountCodeCave_sub_7515D0()
 	}
 }
 
-void __declspec(naked) CarCountCodeCave_RideInfo_FillWithPreset()
+void __declspec(naked) RideInfo_FillWithPreset_CarCountCodeCave()
 {
 	__asm
 	{
@@ -85,7 +85,7 @@ void __declspec(naked) CarCountCodeCave_RideInfo_FillWithPreset()
 	}
 }
 
-void __declspec(naked) CarCountCodeCave_CarRenderConn_Construct()
+void __declspec(naked) CarRenderConn_Construct_CarCountCodeCave()
 {
 	__asm
 	{
@@ -102,7 +102,7 @@ void __declspec(naked) CarCountCodeCave_CarRenderConn_Construct()
 	}
 }
 
-void __declspec(naked) CarCountCodeCave_HeliRenderConn_Construct()
+void __declspec(naked) HeliRenderConn_Construct_CarCountCodeCave()
 {
 	__asm
 	{
@@ -120,7 +120,7 @@ void __declspec(naked) CarCountCodeCave_HeliRenderConn_Construct()
 }
 
 // 0x7B3877
-void __declspec(naked) CarCountCodeCave_DebugCarCustomizeScreen_BuildOptionsLists()
+void __declspec(naked) DebugCarCustomizeScreen_BuildOptionsLists_CarCountCodeCave()
 {
 	_asm
 	{
@@ -137,7 +137,7 @@ void __declspec(naked) CarCountCodeCave_DebugCarCustomizeScreen_BuildOptionsList
 	}
 }
 
-int __fastcall CarPartDatabase_GetCarType(DWORD* CarPartDatabase, void* EDX_Unused, int CarTypeNameHash)
+int __fastcall CarPartDatabase_GetCarType(CarPartDatabase* _CarPartDatabase, void* EDX_Unused, int CarTypeNameHash)
 {
 	int result = ReplacementCar;
 
@@ -154,7 +154,7 @@ int __fastcall CarPartDatabase_GetCarType(DWORD* CarPartDatabase, void* EDX_Unus
 }
 
 // 0x756AA7
-void __declspec(naked) DoUnlimiterStuffCodeCave()
+void __declspec(naked) LoaderCarInfo_DoUnlimiterStuffCodeCave1()
 {
 	// Get count
 	__asm
@@ -201,7 +201,7 @@ void __declspec(naked) DoUnlimiterStuffCodeCave()
 }
 
 // 0x756BC7
-void __declspec(naked) DoUnlimiterStuffCodeCave2()
+void __declspec(naked) LoaderCarInfo_DoUnlimiterStuffCodeCave2()
 {
 	// Get count
 	__asm
@@ -236,16 +236,84 @@ void __declspec(naked) DoUnlimiterStuffCodeCave2()
 	}
 }
 
-void __declspec(naked) AddOnCopsDamageFixCodeCave()
+// 0x760210: CarRenderInfo::CarRenderInfo, eax = RideInfo. Reads the NIS door markers for the NIS car ([Main] NISCar) instead of COPMIDSIZEINT only.
+void __declspec(naked) CarRenderInfo_ctor_NISCarCodeCave()
 {
 	__asm
 	{
-		cmp eax, 4 // COPHELI
-		je jWindowDamage
-		cmp eax, 0x33 // COPMIDSIZEINT
-		je jWindowDamage
+		push dword ptr[eax] // Car Type ID
+		call IsNISCar
+		add esp, 4
+		test al, al
+		jz jNotNISCar
+
+		push 0x760219
+		retn
+
+	jNotNISCar:
+		push 0x7603E6
+		retn
+	}
+}
+
+// 0x743FBF: CarRenderInfo::DrawAmbientShadow, edx = RideInfo. Helicopters (UsageType Cop, MemoryType BigTraffic) use heliScale, not COPHELI only.
+void __declspec(naked) CarRenderInfo_DrawAmbientShadow_HeliScaleCodeCave()
+{
+	__asm
+	{
+		mov [esp + 0x2C], ecx
+		mov ecx, [ebx + 0xA4]
+		mov [esp + 0x54], ecx
+
+		push eax
+		push ecx
+		push edx
+		push dword ptr[edx] // Car Type ID
+		call IsHeli
+		add esp, 4
+		test al, al
+		pop edx
+		pop ecx
+		pop eax
+		jz jNotHeli
+
+		push 0x743FD2
+		retn
+
+	jNotHeli:
+		push 0x743FDA
+		retn
+	}
+}
+
+// 0x7443EF: CarRenderInfo::DrawAmbientShadow, ecx = RideInfo. Same for the helicopter shadow's corners.
+void __declspec(naked) CarRenderInfo_DrawAmbientShadow_HeliCornersCodeCave()
+{
+	__asm
+	{
+		mov byte ptr[esp + 0x14], 0
+
+		push dword ptr[ecx] // Car Type ID
+		call IsHeli
+		add esp, 4
+		test al, al
+		jz jNotHeli
+
+		push 0x7443F9
+		retn
+
+	jNotHeli:
+		push 0x744419
+		retn
+	}
+}
+
+void __declspec(naked) CarRenderInfo_ctor_AddOnCopsDamageFixCodeCave()
+{
+	__asm
+	{
 		push eax // Car Type ID
-		call IsCop
+		call CarHasDamageParts
 		add esp, 4
 		cmp al, 1
 		je jDamageParts
@@ -261,18 +329,18 @@ void __declspec(naked) AddOnCopsDamageFixCodeCave()
 	}
 }
 
-void __declspec(naked) ReplacementCarCodeCave_CarLoader_Load()
+void __declspec(naked) CarLoader_Load_ReplacementCarCodeCave()
 {
 	_asm
 	{
 		mov edx, ReplacementCar
-		mov[ebx], edx
+		mov [ebx]RideInfo.Type, edx // ebx = RideInfo*
 		push 0x0075C717
 		retn
 	}
 }
 
-void __declspec(naked) CustomFrameDelayCodeCave()
+void __declspec(naked) sub_642E60_CustomFrameDelayCodeCave()
 {
 	_asm
 	{
@@ -286,7 +354,7 @@ void __declspec(naked) CustomFrameDelayCodeCave()
 }
 
 //0x476FFA
-void __declspec(naked) DisableAutoCenterCodeCave_SelectCarCameraMover_SetZoomSpeed()
+void __declspec(naked) SelectCarCameraMover_SetZoomSpeed_DisableAutoCenterCodeCave()
 {
 	_asm
 	{

@@ -32,7 +32,10 @@ void LoadCarConfigs()
 	DefaultCarConfig.Main.InitiallyUnlocked = mINI_ReadInteger(GeneralINI, "Main", "InitiallyUnlocked", -1);
 	DefaultCarConfig.Main.EngineType = mINI_ReadInteger(GeneralINI, "Main", "EngineType", -1);
 	DefaultCarConfig.Main.ScaleBrakesWithRims = mINI_ReadInteger(GeneralINI, "Main", "ScaleBrakesWithRims", 1);
+	DefaultCarConfig.Main.RotatingBrakeDiscs = mINI_ReadInteger(GeneralINI, "Main", "RotatingBrakeDiscs", 1) != 0;
 	DefaultCarConfig.Main.ListAttachmentsUnderParts = mINI_ReadInteger(GeneralINI, "Main", "ListAttachmentsUnderParts", 1);
+	DefaultCarConfig.Main.NISCar = mINI_ReadInteger(GeneralINI, "Main", "NISCar", 0) != 0;
+	DefaultCarConfig.Main.UseDamageSlotsForCustomization = mINI_ReadInteger(GeneralINI, "Main", "UseDamageSlotsForCustomization", 0) != 0;
 
 	// Category (also check Main for backwards compatibility)
 	DefaultCarConfig.Category.Parts = mINI_ReadInteger(GeneralINI, "Main", "Parts", 1) != 0;
@@ -964,7 +967,10 @@ void LoadCarConfigs()
 		ACarConfig.Main.InitiallyUnlocked = mINI_ReadInteger(CarINI, "Main", "InitiallyUnlocked", DefaultCarConfig.Main.InitiallyUnlocked);
 		ACarConfig.Main.EngineType = mINI_ReadInteger(CarINI, "Main", "EngineType", DefaultCarConfig.Main.EngineType);
 		ACarConfig.Main.ScaleBrakesWithRims = mINI_ReadInteger(CarINI, "Main", "ScaleBrakesWithRims", DefaultCarConfig.Main.ScaleBrakesWithRims);
+		ACarConfig.Main.RotatingBrakeDiscs = mINI_ReadInteger(CarINI, "Main", "RotatingBrakeDiscs", DefaultCarConfig.Main.RotatingBrakeDiscs) != 0;
 		ACarConfig.Main.ListAttachmentsUnderParts = mINI_ReadInteger(CarINI, "Main", "ListAttachmentsUnderParts", DefaultCarConfig.Main.ListAttachmentsUnderParts);
+		ACarConfig.Main.NISCar = mINI_ReadInteger(CarINI, "Main", "NISCar", ACarConfig.pCarTypeInfo->CarTypeNameHash == CT_bStringHash("COPMIDSIZEINT") ? 1 : DefaultCarConfig.Main.NISCar) != 0;
+		ACarConfig.Main.UseDamageSlotsForCustomization = mINI_ReadInteger(CarINI, "Main", "UseDamageSlotsForCustomization", DefaultCarConfig.Main.UseDamageSlotsForCustomization) != 0;
 
 		// Category (also check Main for backwards compatibility)
 		ACarConfig.Category.Parts = mINI_ReadInteger(CarINI, "Main", "Parts", DefaultCarConfig.Category.Parts) != 0;

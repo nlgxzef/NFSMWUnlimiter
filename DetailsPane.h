@@ -76,7 +76,7 @@ void UpdateDetailsPaneIcon(int IconID, DWORD TextureHash, bool enabled)
 {
 	if (IconID < NumIconsInDetailsPane)
 	{
-		DWORD* IconObj = (DWORD*)FEngFindObject(DetailsGroup.PackageName, DetailsPaneIcons[IconID]);
+		FEImage* IconObj = (FEImage*)FEngFindObject(DetailsGroup.PackageName, DetailsPaneIcons[IconID]);
 
 		if (IconObj && DetailsGroup.Visible)
 		{
@@ -109,7 +109,7 @@ void SetUpgradeGroupIcon(int UpgradeLevel)
 	}
 }
 
-void SetOtherIcons(DWORD* CarPart)
+void SetOtherIcons(CarPart* ThePart)
 {
 	// Disable everything first
 	DetailsGroup.CustomIcon = 0;
@@ -123,10 +123,10 @@ void SetOtherIcons(DWORD* CarPart)
 	DetailsGroup.NumSlots = 0; // Color or trunk audio slots
 	DetailsGroup.FilterIcon = 0;
 
-	if (!CarPart) return;
+	if (!ThePart) return;
 
 	// Choose other icons based on the part type
-	int CarSlotID = GetCarSlotIDFromPart(*((BYTE*)CarPart + 4));
+	int CarSlotID = GetCarSlotIDFromPart(ThePart->PartID);
 	int CurrentIconID = 1;
 
 	// Custom widebody
@@ -136,12 +136,12 @@ void SetOtherIcons(DWORD* CarPart)
 	{
 		DetailsGroup.CustomIcon = 1;
 
-		if (CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("CUSTOM"), 0)
-			|| CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("CUSTOM_FRONT_BUMPER"), 0)
-			|| CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("CUSTOM_REAR_BUMPER"), 0)
-			|| CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("CUSTOM_SKIRT"), 0)
-			|| CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("CUSTOM_FENDER"), 0)
-			|| CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("CUSTOM_QUARTER"), 0))
+		if (CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("CUSTOM"), 0)
+			|| CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("CUSTOM_FRONT_BUMPER"), 0)
+			|| CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("CUSTOM_REAR_BUMPER"), 0)
+			|| CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("CUSTOM_SKIRT"), 0)
+			|| CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("CUSTOM_FENDER"), 0)
+			|| CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("CUSTOM_QUARTER"), 0))
 			IsCustom = 1;
 	}
 
@@ -163,8 +163,8 @@ void SetOtherIcons(DWORD* CarPart)
 	case CARSLOTID_ATTACHMENT9:
 		DetailsGroup.WheelAttrIcon = 1;
 
-		if (CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("FRONT_TIRE_OFFSET"), 0)
-			|| CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("REAR_TIRE_OFFSET"), 0))
+		if (CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("FRONT_TIRE_OFFSET"), 0)
+			|| CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("REAR_TIRE_OFFSET"), 0))
 			HasWheelAttr = 1;
 		break;
 	}
@@ -179,15 +179,15 @@ void SetOtherIcons(DWORD* CarPart)
 	case CARSLOTID_LEFT_SIDE_MIRROR:
 		DetailsGroup.PaintableIcon = 1;
 		IsPaintable = (DetailsGroup.UpgradeLevel > 0)
-			&& (CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("UNPAINTABLE"), 0) == 0)
-			&& (CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("CARBONFIBRE"), 0) == 0);
+			&& (CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("UNPAINTABLE"), 0) == 0)
+			&& (CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("CARBONFIBRE"), 0) == 0);
 		break;
 	case CARSLOTID_FRONT_WHEEL:
 	case CARSLOTID_REAR_WHEEL:
 	case CARSLOTID_FRONT_BRAKE:
 	case CARSLOTID_REAR_BRAKE:
 		DetailsGroup.PaintableIcon = 1;
-		IsPaintable = (DetailsGroup.UpgradeLevel > 0) || (CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("UNPAINTABLE"), 1) == 0);
+		IsPaintable = (DetailsGroup.UpgradeLevel > 0) || (CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("UNPAINTABLE"), 1) == 0);
 		break;
 	case CARSLOTID_HOOD:
 	case CARSLOTID_ATTACHMENT0:
@@ -201,8 +201,8 @@ void SetOtherIcons(DWORD* CarPart)
 	case CARSLOTID_ATTACHMENT8:
 	case CARSLOTID_ATTACHMENT9:
 		DetailsGroup.PaintableIcon = 1;
-		IsPaintable = (CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("UNPAINTABLE"), 0) == 0)
-			&& (CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("CARBONFIBRE"), 0) == 0);
+		IsPaintable = (CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("UNPAINTABLE"), 0) == 0)
+			&& (CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("CARBONFIBRE"), 0) == 0);
 		break;
 	}
 
@@ -227,7 +227,7 @@ void SetOtherIcons(DWORD* CarPart)
 	case CARSLOTID_ATTACHMENT7:
 	case CARSLOTID_ATTACHMENT8:
 	case CARSLOTID_ATTACHMENT9:
-		CF = CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("CARBONFIBRE"), 0);
+		CF = CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("CARBONFIBRE"), 0);
 		if (CF)
 		{
 			DetailsGroup.CFIcon = 1;
@@ -241,8 +241,8 @@ void SetOtherIcons(DWORD* CarPart)
 	if (CarSlotID == CARSLOTID_VINYL_LAYER0)
 	{
 		DetailsGroup.RemapIcon = 1;
-		DetailsGroup.NumSlots = CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("REMAP"), 0)
-			? CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("NUMREMAPCOLOURS"), 0)
+		DetailsGroup.NumSlots = CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("REMAP"), 0)
+			? CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("NUMREMAPCOLOURS"), 0)
 			: 0;
 	}
 
@@ -254,7 +254,7 @@ void SetOtherIcons(DWORD* CarPart)
 		DetailsGroup.DecalIcon = 1;
 
 		if (DetailsGroup.UpgradeLevel == 0) HasDecals = 1;
-		else if (CarPart_GetAppliedAttributeUParam(CarPart, CT_bStringHash("EXCLUDEDECAL"), 0) != CT_bStringHash("DECAL_HOOD")) HasDecals = 1;
+		else if (CarPart_GetAppliedAttributeUParam(ThePart, CT_bStringHash("EXCLUDEDECAL"), 0) != CT_bStringHash("DECAL_HOOD")) HasDecals = 1;
 	}
 
 	// Filter
@@ -280,7 +280,7 @@ void SetOtherIcons(DWORD* CarPart)
 	case CARSLOTID_ATTACHMENT9:
 		DetailsGroup.FilterIcon = 1;
 
-		//if (PartLink_HasLink(CarPart)) IsFiltered = 1;
+		//if (PartLink_HasLink(ThePart)) IsFiltered = 1;
 	}
 
 	// Finally update the icons
@@ -293,7 +293,7 @@ void SetOtherIcons(DWORD* CarPart)
 	if (DetailsGroup.FilterIcon) UpdateDetailsPaneIcon(CurrentIconID++, CT_bStringHash("GENERIC_REMOVE"), IsFiltered);
 }
 
-void UpdateDetailsPane(DWORD* CarPart)
+void UpdateDetailsPane(CarPart* ThePart)
 {
 	// Empty out the icons first
 	for (int i = 0; i < NumIconsInDetailsPane; i++)
@@ -302,18 +302,18 @@ void UpdateDetailsPane(DWORD* CarPart)
 	}
 
 	// First icon is always the upgrade level icon
-	if (CarPart) DetailsGroup.UpgradeLevel = (*((BYTE*)CarPart + 5) >> 5);
+	if (ThePart) DetailsGroup.UpgradeLevel = (ThePart->GroupNumber_UpgradeLevel >> 5);
 	else DetailsGroup.UpgradeLevel = 0;
 
 	SetUpgradeGroupIcon(DetailsGroup.UpgradeLevel);
 
 	// Set other icons
-	SetOtherIcons(CarPart);
+	SetOtherIcons(ThePart);
 }
 
 void SetDetailsPaneVisibility(char const* PackageName, bool visible)
 {
-	DWORD* DetailsGroupObj = (DWORD*)FEngFindObject(DetailsGroup.PackageName, CT_bStringHash("DETAILS_GROUP"));
+	FEObject* DetailsGroupObj = FEngFindObject(DetailsGroup.PackageName, CT_bStringHash("DETAILS_GROUP"));
 	if (DetailsGroupObj)
 	{
 		if (visible) FEngSetVisible(DetailsGroupObj);
@@ -330,7 +330,7 @@ void SetDetailsPaneVisibility(char const* PackageName, bool visible)
 	}
 }
 
-void RefreshDetailsPane(char const* PackageName, DWORD* PartsList, DWORD* CurrentSelectablePart)
+void RefreshDetailsPane(char const* PackageName, bTList<IconOption>* parts_list, SelectablePart* CurrSelPart)
 {
 	DetailsGroup.PackageName = PackageName;
 	SetDetailsPaneVisibility(PackageName, 1);
@@ -338,17 +338,15 @@ void RefreshDetailsPane(char const* PackageName, DWORD* PartsList, DWORD* Curren
 	if (DetailsGroup.Visible)
 	{
 		// populate details pane
-		DWORD* parts_head = PartsList;
-		DWORD* parts_tail = (DWORD*)PartsList[1];
+		// parts_list: IconScroller::Options of the caller's screen
+		bNode* parts_tail = parts_list->HeadNode.Prev;
 
-		int PartsCount = bList_TraversebList(parts_head, parts_tail);
+		int PartsCount = bList_TraversebList(parts_list, parts_tail);
 
 		if (PartsCount)
 		{
 			int UpgradeLevel = 0;
-			DWORD* CurrSelPart = (DWORD*)CurrentSelectablePart;
-
-			if (CurrSelPart) UpdateDetailsPane((DWORD*)CurrSelPart[3]);
+			if (CurrSelPart) UpdateDetailsPane(CurrSelPart->ThePart);
 		}
 		else
 		{

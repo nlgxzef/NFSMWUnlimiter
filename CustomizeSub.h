@@ -7,15 +7,15 @@
 #include "UnlimiterData.h"
 #include "IconScroller.h"
 
-int CustomizeSub_GetNumDecals(DWORD* CustomizationRecord, int CarTypeID, int DecalLocation)
+int CustomizeSub_GetNumDecals(FECustomizationRecord* CustomizationRecord, int CarTypeID, int DecalLocation)
 {
     int NumDecals = 0;
-    DWORD TheRideInfo[196];
+    RideInfo TheRideInfo;
 
-    RideInfo_Init(TheRideInfo, CarTypeID, 0, 0, 0);
-    FECustomizationRecord_WriteRecordIntoRide(CustomizationRecord, TheRideInfo);
+    RideInfo_Init(&TheRideInfo, CarTypeID, 0, 0, 0);
+    FECustomizationRecord_WriteRecordIntoRide(CustomizationRecord, &TheRideInfo);
 
-    DWORD* DecalPart = RideInfo_GetPart(TheRideInfo, DecalLocation);
+    CarPart* DecalPart = RideInfo_GetPart(&TheRideInfo, DecalLocation);
         //FECustomizationRecord_GetInstalledPart(CustomizationRecord, CarTypeID, DecalLocation);
     
     if (DecalPart) // look for the NUM_DECALS attribute
@@ -27,7 +27,7 @@ int CustomizeSub_GetNumDecals(DWORD* CustomizationRecord, int CarTypeID, int Dec
     return NumDecals;
 }
 
-bool CustomizeSub_HasDecals(DWORD* CustomizationRecord, int CarTypeID)
+bool CustomizeSub_HasDecals(FECustomizationRecord* CustomizationRecord, int CarTypeID)
 {
     bool result = false;
 
@@ -43,13 +43,13 @@ bool CustomizeSub_HasDecals(DWORD* CustomizationRecord, int CarTypeID)
     return result;
 }
 
-void __fastcall CustomizeSub_AddAttachmentsToMenu(DWORD* _CustomizeSub, void* EDX_Unused)
+void __fastcall CustomizeSub_AddAttachmentsToMenu(CustomizeSub* _CustomizeSub, void* EDX_Unused)
 {
-    DWORD* _CustomizeCategoryScreen = _CustomizeSub; // esi
+    CustomizeCategoryScreen* _CustomizeCategoryScreen = _CustomizeSub; // esi
 
     // Get CarType Info
-    void* FECarRecord = *(void**)_FECarRecord;
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
     int CurrAttachment = 1;
     int NumAttachments = CarConfigs[CarTypeID].Parts.Attachments;
@@ -146,21 +146,21 @@ void __fastcall CustomizeSub_AddAttachmentsToMenu(DWORD* _CustomizeSub, void* ED
     }
 }
 
-int __fastcall CustomizeSub_SetupParts(DWORD* _CustomizeSub, void* EDX_Unused)
+int __fastcall CustomizeSub_SetupParts(CustomizeSub* _CustomizeSub, void* EDX_Unused)
 {
-    DWORD* _CustomizeCategoryScreen; // esi
+    CustomizeCategoryScreen* _CustomizeCategoryScreen; // esi
     unsigned int InitialPosition; // eax
     
     // Get CarType Info
-    void* FECarRecord = *(void**)_FECarRecord;
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
     _CustomizeCategoryScreen = _CustomizeSub;
-    _CustomizeSub[108] = CustomizeIsInBackRoom() != 0
+    _CustomizeSub->TitleHash = CustomizeIsInBackRoom() != 0
         ? CarConfigs[CarTypeID].Names.BackroomParts
         : CarConfigs[CarTypeID].Names.Parts;
     CustomizeSetInParts(1);
-    _CustomizeCategoryScreen[83] = *(DWORD*)g_pCustomizeMainPkg;
+    _CustomizeCategoryScreen->BackToPkg = *(char**)g_pCustomizeMainPkg;
 
     if (CustomizeIsInBackRoom())
     {
@@ -305,63 +305,63 @@ int __fastcall CustomizeSub_SetupParts(DWORD* _CustomizeSub, void* EDX_Unused)
             CarConfigs[CarTypeID].Names.VisualCustomGauges,
             MenuID::Customize_Visual_CustomGauges);
     }
-    InitialPosition = IconScroller_GetOptionIndexWithID(_CustomizeCategoryScreen + 11, EDX_Unused, _CustomizeCategoryScreen[85]);
+    InitialPosition = IconScroller_GetOptionIndexWithID(&_CustomizeCategoryScreen->Options, EDX_Unused, _CustomizeCategoryScreen->FromCategory);
 
-    if (*((BYTE*)_CustomizeCategoryScreen + 0x129))
+    if (_CustomizeCategoryScreen->bFadeInIconsImmediately)
     {
-        *((BYTE*)_CustomizeCategoryScreen + 0x11C) = 0;
-        *((BYTE*)_CustomizeCategoryScreen + 0x119) = 1;
-        *((BYTE*)_CustomizeCategoryScreen + 0x11A) = 0;
-        _CustomizeCategoryScreen[68] = 0;
+        _CustomizeCategoryScreen->Options.bDelayUpdate = 0;
+        _CustomizeCategoryScreen->Options.bFadingIn = 1;
+        _CustomizeCategoryScreen->Options.bFadingOut = 0;
+        _CustomizeCategoryScreen->Options.fCurFadeTime = 0.0f;
     }
-    return (*(int(__thiscall**)(DWORD*, unsigned int))(_CustomizeCategoryScreen[11] + 0x40))( // IconScroller::SetInitialPos(int)
-        _CustomizeCategoryScreen + 0xB,
+    return (*(int(__thiscall**)(DWORD*, unsigned int))((BYTE*)_CustomizeCategoryScreen->Options.vtable + 0x40))( // IconScroller::SetInitialPos(int)
+        (DWORD*)&_CustomizeCategoryScreen->Options,
         InitialPosition);
 }
 
-int __fastcall CustomizeSub_SetupAttachments(DWORD* _CustomizeSub, void* EDX_Unused)
+int __fastcall CustomizeSub_SetupAttachments(CustomizeSub* _CustomizeSub, void* EDX_Unused)
 {
-    DWORD* _CustomizeCategoryScreen; // esi
+    CustomizeCategoryScreen* _CustomizeCategoryScreen; // esi
     unsigned int InitialPosition; // eax
     int result;
 
     // Get CarType Info
-    void* FECarRecord = *(void**)_FECarRecord;
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
     _CustomizeCategoryScreen = _CustomizeSub;
-    _CustomizeSub[108] = CarConfigs[CarTypeID].Names.PartsAttachments;
-    _CustomizeCategoryScreen[83] = *(DWORD*)g_pCustomizeSubPkg;
+    _CustomizeSub->TitleHash = CarConfigs[CarTypeID].Names.PartsAttachments;
+    _CustomizeCategoryScreen->BackToPkg = *(char**)g_pCustomizeSubPkg;
 
     CustomizeSub_AddAttachmentsToMenu(_CustomizeSub, EDX_Unused);
 
-    if (_CustomizeCategoryScreen[85] == MenuID::CustomizeCategory_Parts)
+    if (_CustomizeCategoryScreen->FromCategory == MenuID::CustomizeCategory_Parts)
     {
-        result = (*(int(__thiscall**)(DWORD*, unsigned int))(_CustomizeCategoryScreen[11] + 0x40))( // IconScroller::SetInitialPos(int)
-            _CustomizeCategoryScreen + 0xB,
+        result = (*(int(__thiscall**)(DWORD*, unsigned int))((BYTE*)_CustomizeCategoryScreen->Options.vtable + 0x40))( // IconScroller::SetInitialPos(int)
+            (DWORD*)&_CustomizeCategoryScreen->Options,
             1);
     }
     else
     {
-        InitialPosition = IconScroller_GetOptionIndexWithID(_CustomizeCategoryScreen + 11, EDX_Unused, _CustomizeCategoryScreen[85]);
-        result = (*(int(__thiscall**)(DWORD*, unsigned int))(_CustomizeCategoryScreen[11] + 0x40))( // IconScroller::SetInitialPos(int)
-            _CustomizeCategoryScreen + 0xB,
+        InitialPosition = IconScroller_GetOptionIndexWithID(&_CustomizeCategoryScreen->Options, EDX_Unused, _CustomizeCategoryScreen->FromCategory);
+        result = (*(int(__thiscall**)(DWORD*, unsigned int))((BYTE*)_CustomizeCategoryScreen->Options.vtable + 0x40))( // IconScroller::SetInitialPos(int)
+            (DWORD*)&_CustomizeCategoryScreen->Options,
             InitialPosition);
-        _CustomizeCategoryScreen[85] = MenuID::CustomizeCategory_Parts;
+        _CustomizeCategoryScreen->FromCategory = MenuID::CustomizeCategory_Parts;
     }
 
-    if (*((BYTE*)_CustomizeCategoryScreen + 0x129))
+    if (_CustomizeCategoryScreen->bFadeInIconsImmediately)
     {
-        *((BYTE*)_CustomizeCategoryScreen + 0x11C) = 0;
-        *((BYTE*)_CustomizeCategoryScreen + 0x119) = 1;
-        *((BYTE*)_CustomizeCategoryScreen + 0x11A) = 0;
-        _CustomizeCategoryScreen[68] = 0;
+        _CustomizeCategoryScreen->Options.bDelayUpdate = 0;
+        _CustomizeCategoryScreen->Options.bFadingIn = 1;
+        _CustomizeCategoryScreen->Options.bFadingOut = 0;
+        _CustomizeCategoryScreen->Options.fCurFadeTime = 0.0f;
     }
 
     return result;
 }
 
-int __fastcall CustomizeSub_GetRimBrandIndex(DWORD* CustomizeSub, void* EDX_Unused, unsigned int WheelManufacturerHash)
+int __fastcall CustomizeSub_GetRimBrandIndex(CustomizeSub* _CustomizeSub, void* EDX_Unused, unsigned int WheelManufacturerHash)
 {
     int RimBrandsCount = RimBrands.size();
 
@@ -373,48 +373,49 @@ int __fastcall CustomizeSub_GetRimBrandIndex(DWORD* CustomizeSub, void* EDX_Unus
     return 1;
 }
 
-int __fastcall CustomizeSub_SetupRimBrands(DWORD* _CustomizeSub, void* EDX_Unused)
+int __fastcall CustomizeSub_SetupRimBrands(CustomizeSub* _CustomizeSub, void* EDX_Unused)
 {
-    DWORD* StockPart;
-    DWORD* RimSelectablePart; // eax
-    DWORD* InstalledRim; // ebp
-    DWORD* StockRimIconOption; // eax MAPDST
-    int TheRimShoppingCartItem; // eax
+    CarPart* StockPart;
+    SelectablePart* RimSelectablePart; // eax
+    SelectablePart* InstalledRim; // ebp
+    SetStockPartOption* StockRimIconOption; // eax MAPDST
+    ShoppingCartItem* TheRimShoppingCartItem; // eax
     unsigned int RimBrandName;
-    DWORD* CustomizationRecord; // edi
+    FECustomizationRecord* CustomizationRecord; // edi
     int CarType; // eax
-    DWORD* InstalledPart; // eax
+    CarPart* InstalledPart; // eax
     DWORD PreviousMenu; // eax
     unsigned int InitialPosition; // eax
     int result; // eax
-    DWORD ARimPart[11]; // [esp+10h] [ebp-38h] BYREF
+    DWORD ARimPartBuf[11]; // [esp+10h] [ebp-38h] BYREF
+    SelectablePart* ARimPart = (SelectablePart*)ARimPartBuf; // stack SelectablePart, built by hand (no ctor/dtor)
     //int v16; // [esp+44h] [ebp-4h]
 
     int RimBrandsCount = RimBrands.size();
 
-    DWORD* FEDatabase = *(DWORD**)_FEDatabase;
+    cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
 
     // Get CarType Info
-    void* FECarRecord = *(void**)_FECarRecord;
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
-    _CustomizeSub[108] = CarConfigs[CarTypeID].Names.PartsRimsBrand;
-    _CustomizeSub[83] = *(DWORD*)g_pCustomizeSubPkg;
+    _CustomizeSub->TitleHash = CarConfigs[CarTypeID].Names.PartsRimsBrand;
+    _CustomizeSub->BackToPkg = *(char**)g_pCustomizeSubPkg;
 
-    StockPart = CarCustomizeManager_GetRealStockCarPart((DWORD*)_gCarCustomizeManager, EDX_Unused, RimsToCustomize == -1 ? CARSLOTID_REAR_WHEEL : CARSLOTID_FRONT_WHEEL);
+    StockPart = CarCustomizeManager_GetRealStockCarPart(gCarCustomizeManager, EDX_Unused, RimsToCustomize == -1 ? CARSLOTID_REAR_WHEEL : CARSLOTID_FRONT_WHEEL);
 
-    RimSelectablePart = (DWORD*)j_malloc(0x2C);
+    RimSelectablePart = (SelectablePart*)j_malloc(sizeof(SelectablePart));
     if (RimSelectablePart)
     {
-        RimSelectablePart[0] = SelectablePart_vtable;
-        RimSelectablePart[3] = (DWORD)StockPart;
-        RimSelectablePart[4] = RimsToCustomize == -1 ? CARSLOTID_REAR_WHEEL : CARSLOTID_FRONT_WHEEL;
-        RimSelectablePart[5] = 0;
-        RimSelectablePart[6] = 7;
-        *((BYTE*)RimSelectablePart + 0x1C) = 0;
-        RimSelectablePart[8] = 1;
-        RimSelectablePart[9] = 0;
-        *((BYTE*)RimSelectablePart + 40) = 0;
+        *(DWORD*)RimSelectablePart = SelectablePart_vtable;
+        RimSelectablePart->ThePart = (CarPart*)StockPart;
+        RimSelectablePart->CarSlotID = RimsToCustomize == -1 ? CARSLOTID_REAR_WHEEL : CARSLOTID_FRONT_WHEEL;
+        RimSelectablePart->UpgradeLevel = 0;
+        RimSelectablePart->PhysicsType = (Physics_Upgrades_Type)7;
+        RimSelectablePart->PerformancePkg = 0;
+        RimSelectablePart->PartState = (eCustomizePartState)1;
+        RimSelectablePart->Price = 0;
+        RimSelectablePart->JunkmanPart = 0;
         InstalledRim = RimSelectablePart;
     }
     else
@@ -422,19 +423,19 @@ int __fastcall CustomizeSub_SetupRimBrands(DWORD* _CustomizeSub, void* EDX_Unuse
         InstalledRim = 0;
     }
     
-    if (CarCustomizeManager_IsPartInstalled((DWORD*)_gCarCustomizeManager, InstalledRim)) InstalledRim[8] = 16; // For some reason, this breaks stock rim option
+    if (CarCustomizeManager_IsPartInstalled(gCarCustomizeManager, InstalledRim)) InstalledRim->PartState = (eCustomizePartState)16; // For some reason, this breaks stock rim option
 
-    StockRimIconOption = (DWORD*)j_malloc(0x5C);
+    StockRimIconOption = (SetStockPartOption*)j_malloc(sizeof(SetStockPartOption));
     //v16 = 0;
     if (StockRimIconOption)
     {
         IconOption_Create(StockRimIconOption, 0xF3990B6, 0x60A662F5, 0); // VISUAL_RIMS_BRAND_STOCK, CO_RETURN_TO_STOCK
-        StockRimIconOption[19] = _nullString;
-        StockRimIconOption[21] = 1;
-        StockRimIconOption[20] = 0x7010701;
-        StockRimIconOption[0] = (DWORD)SetStockRimOption_vTable;
-        StockRimIconOption[22] = (DWORD)InstalledRim;
-        *((BYTE*)StockRimIconOption + 69) = 1;
+        StockRimIconOption->ToPkg = (const char*)_nullString;
+        StockRimIconOption->UnlockStatus = (eCustomizePartState)1;
+        StockRimIconOption->Category = 0x7010701;
+        *(DWORD*)StockRimIconOption = (DWORD)SetStockRimOption_vTable;
+        StockRimIconOption->StockPart = InstalledRim;
+        StockRimIconOption->bReactImmediately = 1;
     }
     else
     {
@@ -473,39 +474,39 @@ int __fastcall CustomizeSub_SetupRimBrands(DWORD* _CustomizeSub, void* EDX_Unuse
         CustomizeCategoryScreen_AddCustomOption(_CustomizeSub, *(char**)g_pCustomizeRimsPkg, RimBrandIconHash, RimBrandNameHash, 0x702 + i);
     }
 
-    ARimPart[0] = SelectablePart_vtable;
-    ARimPart[3] = 0;
-    ARimPart[4] = RimsToCustomize == -1 ? CARSLOTID_REAR_WHEEL : CARSLOTID_FRONT_WHEEL;
-    ARimPart[5] = 0;
-    ARimPart[6] = 7;
-    *((BYTE*)ARimPart + 0x1C) = 0;
-    ARimPart[8] = 1;
-    ARimPart[9] = 0;
-    *((BYTE*)ARimPart + 40) = 0;
+    *(DWORD*)ARimPart = SelectablePart_vtable;
+    ARimPart->ThePart = 0;
+    ARimPart->CarSlotID = RimsToCustomize == -1 ? CARSLOTID_REAR_WHEEL : CARSLOTID_FRONT_WHEEL;
+    ARimPart->UpgradeLevel = 0;
+    ARimPart->PhysicsType = (Physics_Upgrades_Type)7;
+    ARimPart->PerformancePkg = 0;
+    ARimPart->PartState = (eCustomizePartState)1;
+    ARimPart->Price = 0;
+    ARimPart->JunkmanPart = 0;
 
-    TheRimShoppingCartItem = CarCustomizeManager_IsPartTypeInCart((DWORD*)_gCarCustomizeManager, ARimPart);
+    TheRimShoppingCartItem = (ShoppingCartItem*)CarCustomizeManager_IsPartTypeInCart(gCarCustomizeManager, ARimPart);
 
     if (TheRimShoppingCartItem)
     {
-        RimBrandName = CarPart_GetAppliedAttributeUParam(*(DWORD**)(*(DWORD*)(TheRimShoppingCartItem + 12) + 12), 0xEBB03E66, 0);
-        _CustomizeSub[107] = CustomizeSub_GetRimBrandIndex(_CustomizeSub, 0, RimBrandName) - HasNoCustomRims;
+        RimBrandName = CarPart_GetAppliedAttributeUParam(TheRimShoppingCartItem->ToBuy->ThePart, 0xEBB03E66, 0);
+        _CustomizeSub->InCartPartOptionIndex = CustomizeSub_GetRimBrandIndex(_CustomizeSub, 0, RimBrandName) - HasNoCustomRims;
     }
-    CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle((DWORD*)(*((DWORD*)FEDatabase + 4) + 0x414), *((BYTE*)FECarRecord + 16));
-    CarType = FECarRecord_GetType(FECarRecord);
-    InstalledPart = FECustomizationRecord_GetInstalledPart(CustomizationRecord, CarType, RimsToCustomize == -1 ? CARSLOTID_REAR_WHEEL : CARSLOTID_FRONT_WHEEL);
+    CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle(FEDatabase->CurrentUserProfiles[0]->GetPlayersCarStable(), TheFECarRecord->Customization);
+    CarType = FECarRecord_GetType(TheFECarRecord);
+    InstalledPart = (CarPart*)FECustomizationRecord_GetInstalledPart(CustomizationRecord, CarType, RimsToCustomize == -1 ? CARSLOTID_REAR_WHEEL : CARSLOTID_FRONT_WHEEL);
     if (InstalledPart)
     {
         RimBrandName = CarPart_GetAppliedAttributeUParam(InstalledPart, 0xEBB03E66, 0);
-        _CustomizeSub[106] = CustomizeSub_GetRimBrandIndex(_CustomizeSub, 0, RimBrandName) - HasNoCustomRims;
+        _CustomizeSub->InstalledPartOptionIndex = CustomizeSub_GetRimBrandIndex(_CustomizeSub, 0, RimBrandName) - HasNoCustomRims;
     }
-    PreviousMenu = _CustomizeSub[85];
+    PreviousMenu = _CustomizeSub->FromCategory;
     if (PreviousMenu == MenuID::CustomizeCategory_Parts)
     {
-        InitialPosition = _CustomizeSub[107];
+        InitialPosition = _CustomizeSub->InCartPartOptionIndex;
         if (!InitialPosition)
         {
-            if (_CustomizeSub[106])
-                IconScrollerMenu_SetInitialOption(_CustomizeSub, _CustomizeSub[106]);
+            if (_CustomizeSub->InstalledPartOptionIndex)
+                IconScrollerMenu_SetInitialOption(_CustomizeSub, _CustomizeSub->InstalledPartOptionIndex);
             else
                 IconScrollerMenu_SetInitialOption(_CustomizeSub, 1);
             goto LABEL_26;
@@ -513,38 +514,38 @@ int __fastcall CustomizeSub_SetupRimBrands(DWORD* _CustomizeSub, void* EDX_Unuse
     }
     else
     {
-        InitialPosition = IconScroller_GetOptionIndexWithID(_CustomizeSub + 11, EDX_Unused, PreviousMenu);
+        InitialPosition = IconScroller_GetOptionIndexWithID(&_CustomizeSub->Options, EDX_Unused, PreviousMenu);
     }
-    if (*((BYTE*)_CustomizeSub + 297))
+    if (_CustomizeSub->bFadeInIconsImmediately)
     {
-        _CustomizeSub[68] = 0;
-        *((BYTE*)_CustomizeSub + 284) = 0;
-        *((BYTE*)_CustomizeSub + 281) = 1;
-        *((BYTE*)_CustomizeSub + 282) = 0;
+        _CustomizeSub->Options.fCurFadeTime = 0.0f;
+        _CustomizeSub->Options.bDelayUpdate = 0;
+        _CustomizeSub->Options.bFadingIn = 1;
+        _CustomizeSub->Options.bFadingOut = 0;
     }
-    (*(void(__thiscall**)(DWORD*, unsigned int))(_CustomizeSub[11] + 64))(_CustomizeSub + 11, InitialPosition);
+    (*(void(__thiscall**)(DWORD*, unsigned int))((BYTE*)_CustomizeSub->Options.vtable + 64))((DWORD*)&_CustomizeSub->Options, InitialPosition);
 LABEL_26:
-    result = _CustomizeSub[85];
+    result = _CustomizeSub->FromCategory;
     if (result >= MenuID::Customize_Rims_Min && result <= MenuID::Customize_Rims_First + RimBrandsCount)
-        _CustomizeSub[85] = MenuID::CustomizeCategory_Parts;
+        _CustomizeSub->FromCategory = MenuID::CustomizeCategory_Parts;
     return result;
 }
 
-int __fastcall CustomizeSub_SetupPerformance(DWORD* _CustomizeSub, void* EDX_Unused)
+int __fastcall CustomizeSub_SetupPerformance(CustomizeSub* _CustomizeSub, void* EDX_Unused)
 {
-    DWORD* _CustomizeCategoryScreen; // esi
+    CustomizeCategoryScreen* _CustomizeCategoryScreen; // esi
     unsigned int InitialPosition; // eax
 
     // Get CarType Info
-    void* FECarRecord = *(void**)_FECarRecord;
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
     _CustomizeCategoryScreen = _CustomizeSub;
-    _CustomizeSub[108] = CustomizeIsInBackRoom() != 0
+    _CustomizeSub->TitleHash = CustomizeIsInBackRoom() != 0
         ? CarConfigs[CarTypeID].Names.BackroomPerformance
         : CarConfigs[CarTypeID].Names.Performance;
 
-    _CustomizeSub[83] = *(DWORD*)g_pCustomizeMainPkg;
+    _CustomizeSub->BackToPkg = *(char**)g_pCustomizeMainPkg;
     CustomizeSetInPerformance(1);
 
     if (CustomizeIsInBackRoom())
@@ -599,7 +600,7 @@ int __fastcall CustomizeSub_SetupPerformance(DWORD* _CustomizeSub, void* EDX_Unu
 
         if (CarConfigs[CarTypeID].Performance.Induction)
         {
-            if (CarCustomizeManager_IsTurbo((DWORD*)_gCarCustomizeManager))
+            if (CarCustomizeManager_IsTurbo(gCarCustomizeManager))
             {
                 CustomizeCategoryScreen_AddCustomOption(
                     _CustomizeSub,
@@ -672,7 +673,7 @@ int __fastcall CustomizeSub_SetupPerformance(DWORD* _CustomizeSub, void* EDX_Unu
 
         if (CarConfigs[CarTypeID].Performance.Induction)
         {
-            if (CarCustomizeManager_IsTurbo((DWORD*)_gCarCustomizeManager))
+            if (CarCustomizeManager_IsTurbo(gCarCustomizeManager))
             {
                 CustomizeCategoryScreen_AddCustomOption(
                     _CustomizeSub,
@@ -693,36 +694,36 @@ int __fastcall CustomizeSub_SetupPerformance(DWORD* _CustomizeSub, void* EDX_Unu
         }
     }
 
-    InitialPosition = IconScroller_GetOptionIndexWithID(_CustomizeCategoryScreen + 11, EDX_Unused, _CustomizeCategoryScreen[85]);
-    if (*((BYTE*)_CustomizeCategoryScreen + 0x129))
+    InitialPosition = IconScroller_GetOptionIndexWithID(&_CustomizeCategoryScreen->Options, EDX_Unused, _CustomizeCategoryScreen->FromCategory);
+    if (_CustomizeCategoryScreen->bFadeInIconsImmediately)
     {
-        *((BYTE*)_CustomizeCategoryScreen + 0x11C) = 0;
-        *((BYTE*)_CustomizeCategoryScreen + 0x119) = 1;
-        *((BYTE*)_CustomizeCategoryScreen + 0x11A) = 0;
-        _CustomizeCategoryScreen[68] = 0;
+        _CustomizeCategoryScreen->Options.bDelayUpdate = 0;
+        _CustomizeCategoryScreen->Options.bFadingIn = 1;
+        _CustomizeCategoryScreen->Options.bFadingOut = 0;
+        _CustomizeCategoryScreen->Options.fCurFadeTime = 0.0f;
     }
-    return (*(int(__thiscall**)(DWORD*, unsigned int))(_CustomizeCategoryScreen[11] + 0x40))(
-        _CustomizeCategoryScreen + 0xB,
+    return (*(int(__thiscall**)(DWORD*, unsigned int))((BYTE*)_CustomizeCategoryScreen->Options.vtable + 0x40))(
+        (DWORD*)&_CustomizeCategoryScreen->Options,
         InitialPosition);
 }
 
-int __fastcall CustomizeSub_SetupVisual(DWORD* _CustomizeSub, void *EDX_Unused)
+int __fastcall CustomizeSub_SetupVisual(CustomizeSub* _CustomizeSub, void *EDX_Unused)
 {
-    DWORD* _CustomizeCategoryScreen; // esi
+    CustomizeCategoryScreen* _CustomizeCategoryScreen; // esi
     unsigned int InitialPosition; // eax
 
     // Get CarType Info
-    DWORD* FEDatabase = *(DWORD**)_FEDatabase;
-    void* FECarRecord = *(void**)_FECarRecord;
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
-    DWORD* CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle((DWORD*)(*((DWORD*)FEDatabase + 4) + 0x414), *((BYTE*)FECarRecord + 16));
+    cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
+    FECustomizationRecord* CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle(FEDatabase->CurrentUserProfiles[0]->GetPlayersCarStable(), TheFECarRecord->Customization);
 
     _CustomizeCategoryScreen = _CustomizeSub;
-    _CustomizeSub[108] = CustomizeIsInBackRoom() != 0
+    _CustomizeSub->TitleHash = CustomizeIsInBackRoom() != 0
         ? CarConfigs[CarTypeID].Names.BackroomVisual
         : CarConfigs[CarTypeID].Names.Visual;
 
-    _CustomizeCategoryScreen[83] = *(DWORD*)g_pCustomizeMainPkg;
+    _CustomizeCategoryScreen->BackToPkg = *(char**)g_pCustomizeMainPkg;
 
     if (CustomizeIsInBackRoom())
     {
@@ -872,112 +873,112 @@ int __fastcall CustomizeSub_SetupVisual(DWORD* _CustomizeSub, void *EDX_Unused)
                     MenuID::Customize_Visual_Neon);
         }
     }
-    InitialPosition = IconScroller_GetOptionIndexWithID(_CustomizeCategoryScreen + 11, EDX_Unused, _CustomizeCategoryScreen[85]);
-    if (*((BYTE*)_CustomizeCategoryScreen + 0x129))
+    InitialPosition = IconScroller_GetOptionIndexWithID(&_CustomizeCategoryScreen->Options, EDX_Unused, _CustomizeCategoryScreen->FromCategory);
+    if (_CustomizeCategoryScreen->bFadeInIconsImmediately)
     {
-        *((BYTE*)_CustomizeCategoryScreen + 0x11C) = 0;
-        *((BYTE*)_CustomizeCategoryScreen + 0x119) = 1;
-        *((BYTE*)_CustomizeCategoryScreen + 0x11A) = 0;
-        _CustomizeCategoryScreen[68] = 0;
+        _CustomizeCategoryScreen->Options.bDelayUpdate = 0;
+        _CustomizeCategoryScreen->Options.bFadingIn = 1;
+        _CustomizeCategoryScreen->Options.bFadingOut = 0;
+        _CustomizeCategoryScreen->Options.fCurFadeTime = 0.0f;
     }
-    return (*(int(__thiscall**)(DWORD*, unsigned int))(_CustomizeCategoryScreen[11] + 0x40))(
-        _CustomizeCategoryScreen + 0xB,
+    return (*(int(__thiscall**)(DWORD*, unsigned int))((BYTE*)_CustomizeCategoryScreen->Options.vtable + 0x40))(
+        (DWORD*)&_CustomizeCategoryScreen->Options,
         InitialPosition);
 }
 
-void __fastcall CustomizeSub_SetupDecalLocations(DWORD* CustomizeSub, void* EDX_Unused)
+void __fastcall CustomizeSub_SetupDecalLocations(CustomizeSub* _CustomizeSub, void* EDX_Unused)
 {
     DWORD PreviousMenu; // eax
     unsigned int InitialPosition; // eax
 
     // Get CarType Info
-    DWORD* FEDatabase = *(DWORD**)_FEDatabase;
-    void* FECarRecord = *(void**)_FECarRecord;
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
-    DWORD* CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle((DWORD*)(*((DWORD*)FEDatabase + 4) + 0x414), *((BYTE*)FECarRecord + 16));
+    cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
+    FECustomizationRecord* CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle(FEDatabase->CurrentUserProfiles[0]->GetPlayersCarStable(), TheFECarRecord->Customization);
 
-    CustomizeSub[108] = CarConfigs[CarTypeID].Names.VisualDecalsLocation;
-    CustomizeSub[83] = *(DWORD*)g_pCustomizeSubPkg;
+    _CustomizeSub->TitleHash = CarConfigs[CarTypeID].Names.VisualDecalsLocation;
+    _CustomizeSub->BackToPkg = *(char**)g_pCustomizeSubPkg;
 
     if (CarConfigs[CarTypeID].Visual.DecalsWindshield && CustomizeSub_GetNumDecals(CustomizationRecord, CarTypeID, CARSLOTID_DECAL_FRONT_WINDOW))
-        CustomizeCategoryScreen_AddCustomOption(CustomizeSub, *(char**)g_pCustomizeSubTopPkg,
+        CustomizeCategoryScreen_AddCustomOption(_CustomizeSub, *(char**)g_pCustomizeSubTopPkg,
             CarConfigs[CarTypeID].Icons.VisualDecalsWindshield,
             CarConfigs[CarTypeID].Names.VisualDecalsWindshield,
             MenuID::Customize_Decals_Windshield);
     if (CarConfigs[CarTypeID].Visual.DecalsRearWindow && CustomizeSub_GetNumDecals(CustomizationRecord, CarTypeID, CARSLOTID_DECAL_REAR_WINDOW))
-        CustomizeCategoryScreen_AddCustomOption(CustomizeSub, *(char**)g_pCustomizeSubTopPkg,
+        CustomizeCategoryScreen_AddCustomOption(_CustomizeSub, *(char**)g_pCustomizeSubTopPkg,
             CarConfigs[CarTypeID].Icons.VisualDecalsRearWindow,
             CarConfigs[CarTypeID].Names.VisualDecalsRearWindow,
             MenuID::Customize_Decals_RearWindow);
     if (CarConfigs[CarTypeID].Visual.DecalsLeftDoor && CustomizeSub_GetNumDecals(CustomizationRecord, CarTypeID, CARSLOTID_DECAL_LEFT_DOOR))
-        CustomizeCategoryScreen_AddCustomOption(CustomizeSub, *(char**)g_pCustomizeSubTopPkg,
+        CustomizeCategoryScreen_AddCustomOption(_CustomizeSub, *(char**)g_pCustomizeSubTopPkg,
             CarConfigs[CarTypeID].Icons.VisualDecalsLeftDoor,
             CarConfigs[CarTypeID].Names.VisualDecalsLeftDoor,
             MenuID::Customize_Decals_LeftDoor);
     if (CarConfigs[CarTypeID].Visual.DecalsRightDoor && CustomizeSub_GetNumDecals(CustomizationRecord, CarTypeID, CARSLOTID_DECAL_RIGHT_DOOR))
-        CustomizeCategoryScreen_AddCustomOption(CustomizeSub, *(char**)g_pCustomizeSubTopPkg,
+        CustomizeCategoryScreen_AddCustomOption(_CustomizeSub, *(char**)g_pCustomizeSubTopPkg,
             CarConfigs[CarTypeID].Icons.VisualDecalsRightDoor,
             CarConfigs[CarTypeID].Names.VisualDecalsRightDoor,
             MenuID::Customize_Decals_RightDoor);
     if (CarConfigs[CarTypeID].Visual.DecalsLeftQuarter && CustomizeSub_GetNumDecals(CustomizationRecord, CarTypeID, CARSLOTID_DECAL_LEFT_QUARTER))
-        CustomizeCategoryScreen_AddCustomOption(CustomizeSub, *(char**)g_pCustomizeSubTopPkg,
+        CustomizeCategoryScreen_AddCustomOption(_CustomizeSub, *(char**)g_pCustomizeSubTopPkg,
             CarConfigs[CarTypeID].Icons.VisualDecalsLeftQuarter,
             CarConfigs[CarTypeID].Names.VisualDecalsLeftQuarter,
             MenuID::Customize_Decals_LeftQuarter);
     if (CarConfigs[CarTypeID].Visual.DecalsRightQuarter && CustomizeSub_GetNumDecals(CustomizationRecord, CarTypeID, CARSLOTID_DECAL_RIGHT_QUARTER))
-        CustomizeCategoryScreen_AddCustomOption(CustomizeSub, *(char**)g_pCustomizeSubTopPkg,
+        CustomizeCategoryScreen_AddCustomOption(_CustomizeSub, *(char**)g_pCustomizeSubTopPkg,
             CarConfigs[CarTypeID].Icons.VisualDecalsRightQuarter,
             CarConfigs[CarTypeID].Names.VisualDecalsRightQuarter,
             MenuID::Customize_Decals_RightQuarter);
     
-    PreviousMenu = CustomizeSub[85];
+    PreviousMenu = _CustomizeSub->FromCategory;
     if (PreviousMenu == MenuID::CustomizeCategory_Visual)
     {
-        if (*((BYTE*)CustomizeSub + 297))
+        if (_CustomizeSub->bFadeInIconsImmediately)
         {
-            *((BYTE*)CustomizeSub + 284) = 0;
-            *((BYTE*)CustomizeSub + 281) = 1;
-            *((BYTE*)CustomizeSub + 282) = 0;
-            CustomizeSub[68] = 0;
+            _CustomizeSub->Options.bDelayUpdate = 0;
+            _CustomizeSub->Options.bFadingIn = 1;
+            _CustomizeSub->Options.bFadingOut = 0;
+            _CustomizeSub->Options.fCurFadeTime = 0.0f;
         }
-        (*(void(__thiscall**)(DWORD*, int))(CustomizeSub[11] + 64))(CustomizeSub + 11, 1);
+        (*(void(__thiscall**)(DWORD*, int))((BYTE*)_CustomizeSub->Options.vtable + 64))((DWORD*)&_CustomizeSub->Options, 1);
     }
     else
     {
-        InitialPosition = IconScroller_GetOptionIndexWithID(CustomizeSub + 11, EDX_Unused, PreviousMenu);
-        if (*((BYTE*)CustomizeSub + 297))
+        InitialPosition = IconScroller_GetOptionIndexWithID(&_CustomizeSub->Options, EDX_Unused, PreviousMenu);
+        if (_CustomizeSub->bFadeInIconsImmediately)
         {
-            *((BYTE*)CustomizeSub + 284) = 0;
-            *((BYTE*)CustomizeSub + 281) = 1;
-            *((BYTE*)CustomizeSub + 282) = 0;
-            CustomizeSub[68] = 0;
+            _CustomizeSub->Options.bDelayUpdate = 0;
+            _CustomizeSub->Options.bFadingIn = 1;
+            _CustomizeSub->Options.bFadingOut = 0;
+            _CustomizeSub->Options.fCurFadeTime = 0.0f;
         }
-        (*(void(__thiscall**)(DWORD*, unsigned int))(CustomizeSub[11] + 64))(CustomizeSub + 11, InitialPosition);
+        (*(void(__thiscall**)(DWORD*, unsigned int))((BYTE*)_CustomizeSub->Options.vtable + 64))((DWORD*)&_CustomizeSub->Options, InitialPosition);
     }
 
     if (PreviousMenu >= MenuID::Customize_Decals_Windshield && PreviousMenu <= MenuID::Customize_Decals_RightQuarter)
-        CustomizeSub[85] = MenuID::CustomizeCategory_Visual;
+        _CustomizeSub->FromCategory = MenuID::CustomizeCategory_Visual;
 }
 
-void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_Unused)
+void __fastcall CustomizeSub_SetupDecalPositions(CustomizeSub* _CustomizeSub, void* EDX_Unused)
 {
     DWORD PreviousMenu; // eax
     unsigned int InitialPosition; // eax
-    DWORD* DecalPart;
+    CarPart* DecalPart;
     int NumDecals;
     int CurrDecal = 1;
 
     // Get car and customization record
-    DWORD* FEDatabase = *(DWORD**)_FEDatabase;
-    DWORD* FECarRecord = *(DWORD**)_FECarRecord;
-    DWORD* CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle((DWORD*)(*((DWORD*)FEDatabase + 4) + 0x414), *((BYTE*)FECarRecord + 16));
+    cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    FECustomizationRecord* CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle(FEDatabase->CurrentUserProfiles[0]->GetPlayersCarStable(), TheFECarRecord->Customization);
 
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
-    CustomizeSub[108] = CarConfigs[CarTypeID].Names.VisualDecalsPosition;
-    CustomizeSub[83] = *(DWORD*)g_pCustomizeSubTopPkg;
+    _CustomizeSub->TitleHash = CarConfigs[CarTypeID].Names.VisualDecalsPosition;
+    _CustomizeSub->BackToPkg = *(char**)g_pCustomizeSubTopPkg;
     
-    switch (CustomizeSub[84])
+    switch (_CustomizeSub->Category)
     {
     case MenuID::Customize_Decals_Windshield: // Windshield
         NumDecals = CustomizeSub_GetNumDecals(CustomizationRecord, CarTypeID, CARSLOTID_DECAL_FRONT_WINDOW);
@@ -985,7 +986,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsWindshield1,
                 CarConfigs[CarTypeID].Names.VisualDecalsWindshield1,
@@ -994,7 +995,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsWindshield2,
                 CarConfigs[CarTypeID].Names.VisualDecalsWindshield2,
@@ -1003,7 +1004,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsWindshield3,
                 CarConfigs[CarTypeID].Names.VisualDecalsWindshield3,
@@ -1012,7 +1013,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsWindshield4,
                 CarConfigs[CarTypeID].Names.VisualDecalsWindshield4,
@@ -1021,7 +1022,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsWindshield5,
                 CarConfigs[CarTypeID].Names.VisualDecalsWindshield5,
@@ -1030,7 +1031,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsWindshield6,
                 CarConfigs[CarTypeID].Names.VisualDecalsWindshield6,
@@ -1039,7 +1040,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsWindshield7,
                 CarConfigs[CarTypeID].Names.VisualDecalsWindshield7,
@@ -1048,7 +1049,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsWindshield8,
                 CarConfigs[CarTypeID].Names.VisualDecalsWindshield8,
@@ -1061,7 +1062,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRearWindow1,
                 CarConfigs[CarTypeID].Names.VisualDecalsRearWindow1,
@@ -1070,7 +1071,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRearWindow2,
                 CarConfigs[CarTypeID].Names.VisualDecalsRearWindow2,
@@ -1079,7 +1080,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRearWindow3,
                 CarConfigs[CarTypeID].Names.VisualDecalsRearWindow3,
@@ -1088,7 +1089,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRearWindow4,
                 CarConfigs[CarTypeID].Names.VisualDecalsRearWindow4,
@@ -1097,7 +1098,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRearWindow5,
                 CarConfigs[CarTypeID].Names.VisualDecalsRearWindow5,
@@ -1106,7 +1107,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRearWindow6,
                 CarConfigs[CarTypeID].Names.VisualDecalsRearWindow6,
@@ -1115,7 +1116,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRearWindow7,
                 CarConfigs[CarTypeID].Names.VisualDecalsRearWindow7,
@@ -1124,7 +1125,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRearWindow8,
                 CarConfigs[CarTypeID].Names.VisualDecalsRearWindow8,
@@ -1137,7 +1138,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsLeftDoor1,
                 CarConfigs[CarTypeID].Names.VisualDecalsLeftDoor1,
@@ -1146,7 +1147,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsLeftDoor2,
                 CarConfigs[CarTypeID].Names.VisualDecalsLeftDoor2,
@@ -1155,7 +1156,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsLeftDoor3,
                 CarConfigs[CarTypeID].Names.VisualDecalsLeftDoor3,
@@ -1164,7 +1165,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsLeftDoor4,
                 CarConfigs[CarTypeID].Names.VisualDecalsLeftDoor4,
@@ -1173,7 +1174,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsLeftDoor5,
                 CarConfigs[CarTypeID].Names.VisualDecalsLeftDoor5,
@@ -1182,7 +1183,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsLeftDoor6,
                 CarConfigs[CarTypeID].Names.VisualDecalsLeftDoor6,
@@ -1196,7 +1197,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRightDoor1,
                 CarConfigs[CarTypeID].Names.VisualDecalsRightDoor1,
@@ -1205,7 +1206,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRightDoor2,
                 CarConfigs[CarTypeID].Names.VisualDecalsRightDoor2,
@@ -1214,7 +1215,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRightDoor3,
                 CarConfigs[CarTypeID].Names.VisualDecalsRightDoor3,
@@ -1223,7 +1224,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRightDoor4,
                 CarConfigs[CarTypeID].Names.VisualDecalsRightDoor4,
@@ -1232,7 +1233,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRightDoor5,
                 CarConfigs[CarTypeID].Names.VisualDecalsRightDoor5,
@@ -1241,7 +1242,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRightDoor6,
                 CarConfigs[CarTypeID].Names.VisualDecalsRightDoor6,
@@ -1255,7 +1256,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsLeftQuarter1,
                 CarConfigs[CarTypeID].Names.VisualDecalsLeftQuarter1,
@@ -1264,7 +1265,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsLeftQuarter2,
                 CarConfigs[CarTypeID].Names.VisualDecalsLeftQuarter2,
@@ -1273,7 +1274,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsLeftQuarter3,
                 CarConfigs[CarTypeID].Names.VisualDecalsLeftQuarter3,
@@ -1282,7 +1283,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsLeftQuarter4,
                 CarConfigs[CarTypeID].Names.VisualDecalsLeftQuarter4,
@@ -1291,7 +1292,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsLeftQuarter5,
                 CarConfigs[CarTypeID].Names.VisualDecalsLeftQuarter5,
@@ -1300,7 +1301,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsLeftQuarter6,
                 CarConfigs[CarTypeID].Names.VisualDecalsLeftQuarter6,
@@ -1309,7 +1310,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsLeftQuarter7,
                 CarConfigs[CarTypeID].Names.VisualDecalsLeftQuarter7,
@@ -1318,7 +1319,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsLeftQuarter8,
                 CarConfigs[CarTypeID].Names.VisualDecalsLeftQuarter8,
@@ -1331,7 +1332,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRightQuarter1,
                 CarConfigs[CarTypeID].Names.VisualDecalsRightQuarter1,
@@ -1340,7 +1341,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRightQuarter2,
                 CarConfigs[CarTypeID].Names.VisualDecalsRightQuarter2,
@@ -1349,7 +1350,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRightQuarter3,
                 CarConfigs[CarTypeID].Names.VisualDecalsRightQuarter3,
@@ -1358,7 +1359,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRightQuarter4,
                 CarConfigs[CarTypeID].Names.VisualDecalsRightQuarter4,
@@ -1367,7 +1368,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRightQuarter5,
                 CarConfigs[CarTypeID].Names.VisualDecalsRightQuarter5,
@@ -1376,7 +1377,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRightQuarter6,
                 CarConfigs[CarTypeID].Names.VisualDecalsRightQuarter6,
@@ -1385,7 +1386,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRightQuarter7,
                 CarConfigs[CarTypeID].Names.VisualDecalsRightQuarter7,
@@ -1394,7 +1395,7 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         if (CurrDecal <= NumDecals)
         {
             CustomizeCategoryScreen_AddCustomOption(
-                CustomizeSub,
+                _CustomizeSub,
                 *(char**)g_pCustomizeDecalsPkg,
                 CarConfigs[CarTypeID].Icons.VisualDecalsRightQuarter8,
                 CarConfigs[CarTypeID].Names.VisualDecalsRightQuarter8,
@@ -1403,30 +1404,30 @@ void __fastcall CustomizeSub_SetupDecalPositions(DWORD* CustomizeSub, void* EDX_
         break;
     }
 
-    PreviousMenu = CustomizeSub[85];
+    PreviousMenu = _CustomizeSub->FromCategory;
     if (PreviousMenu == MenuID::Customize_Visual_Decals)
     {
-        if (*((BYTE*)CustomizeSub + 297))
+        if (_CustomizeSub->bFadeInIconsImmediately)
         {
-            *((BYTE*)CustomizeSub + 284) = 0;
-            *((BYTE*)CustomizeSub + 281) = 1;
-            *((BYTE*)CustomizeSub + 282) = 0;
-            CustomizeSub[68] = 0;
+            _CustomizeSub->Options.bDelayUpdate = 0;
+            _CustomizeSub->Options.bFadingIn = 1;
+            _CustomizeSub->Options.bFadingOut = 0;
+            _CustomizeSub->Options.fCurFadeTime = 0.0f;
         }
-        (*(void(__thiscall**)(DWORD*, int))(CustomizeSub[11] + 64))(CustomizeSub + 11, 1);
+        (*(void(__thiscall**)(DWORD*, int))((BYTE*)_CustomizeSub->Options.vtable + 64))((DWORD*)&_CustomizeSub->Options, 1);
     }
     else
     {
-        InitialPosition = IconScroller_GetOptionIndexWithID(CustomizeSub + 11, EDX_Unused, PreviousMenu);
-        if (*((BYTE*)CustomizeSub + 297))
+        InitialPosition = IconScroller_GetOptionIndexWithID(&_CustomizeSub->Options, EDX_Unused, PreviousMenu);
+        if (_CustomizeSub->bFadeInIconsImmediately)
         {
-            *((BYTE*)CustomizeSub + 284) = 0;
-            *((BYTE*)CustomizeSub + 281) = 1;
-            *((BYTE*)CustomizeSub + 282) = 0;
-            CustomizeSub[68] = 0;
+            _CustomizeSub->Options.bDelayUpdate = 0;
+            _CustomizeSub->Options.bFadingIn = 1;
+            _CustomizeSub->Options.bFadingOut = 0;
+            _CustomizeSub->Options.fCurFadeTime = 0.0f;
         }
-        (*(void(__thiscall**)(DWORD*, unsigned int))(CustomizeSub[11] + 64))(CustomizeSub + 11, InitialPosition);
-        CustomizeSub[85] = MenuID::Customize_Visual_Decals;
+        (*(void(__thiscall**)(DWORD*, unsigned int))((BYTE*)_CustomizeSub->Options.vtable + 64))((DWORD*)&_CustomizeSub->Options, InitialPosition);
+        _CustomizeSub->FromCategory = MenuID::Customize_Visual_Decals;
     }
 }
 
@@ -1442,65 +1443,66 @@ int CustomizeSub_GetVinylGroupIndex(int group)
     return 1;
 }
 
-int __fastcall CustomizeSub_SetupVinylGroups(DWORD* _CustomizeSub, void* EDX_Unused)
+int __fastcall CustomizeSub_SetupVinylGroups(CustomizeSub* _CustomizeSub, void* EDX_Unused)
 {
-    DWORD* VinylSelectablePart; // eax
-    DWORD* InstalledVinyl; // ebp
-    DWORD* StockVinylIconOption; // eax MAPDST
-    int VinylShoppingCartItem; // eax
-    int SelectablePartInCart; // eax
-    int TheVinylPart; // eax
-    DWORD* CustomizationRecord; // edi
+    SelectablePart* VinylSelectablePart; // eax
+    SelectablePart* InstalledVinyl; // ebp
+    SetStockPartOption* StockVinylIconOption; // eax MAPDST
+    ShoppingCartItem* VinylShoppingCartItem; // eax
+    SelectablePart* SelectablePartInCart; // eax
+    CarPart* TheVinylPart; // eax
+    FECustomizationRecord* CustomizationRecord; // edi
     int CarType; // eax
-    DWORD* InstalledPart; // eax
+    CarPart* InstalledPart; // eax
     DWORD PreviousMenu; // eax
     unsigned int InitialPosition; // eax
     int result; // eax
-    DWORD AVinylPart[11]; // [esp+10h] [ebp-38h] BYREF
+    DWORD AVinylPartBuf[11]; // [esp+10h] [ebp-38h] BYREF
+    SelectablePart* AVinylPart = (SelectablePart*)AVinylPartBuf; // stack SelectablePart, built by hand (no ctor/dtor)
     //int v16; // [esp+44h] [ebp-4h]
 
     int VinylGroupsCount = VinylGroups.size();
 
-    DWORD* FEDatabase = *(DWORD**)_FEDatabase;
+    cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
 
     // Get CarType Info
-    void* FECarRecord = *(void**)_FECarRecord;
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
-    _CustomizeSub[108] = CarConfigs[CarTypeID].Names.VisualVinylsGroup;
-    _CustomizeSub[83] = *(DWORD*)g_pCustomizeSubPkg;
+    _CustomizeSub->TitleHash = CarConfigs[CarTypeID].Names.VisualVinylsGroup;
+    _CustomizeSub->BackToPkg = *(char**)g_pCustomizeSubPkg;
 
-    VinylSelectablePart = (DWORD*)j_malloc(0x2C);
+    VinylSelectablePart = (SelectablePart*)j_malloc(sizeof(SelectablePart));
     if (VinylSelectablePart)
     {
-        VinylSelectablePart[0] = SelectablePart_vtable;
-        VinylSelectablePart[3] = 0;
-        VinylSelectablePart[4] = CARSLOTID_VINYL_LAYER0;
-        VinylSelectablePart[5] = 0;
-        VinylSelectablePart[6] = 7;
-        *((BYTE*)VinylSelectablePart + 0x1C) = 0;
-        VinylSelectablePart[8] = 1;
-        VinylSelectablePart[9] = 0;
-        *((BYTE*)VinylSelectablePart + 40) = 0;
+        *(DWORD*)VinylSelectablePart = SelectablePart_vtable;
+        VinylSelectablePart->ThePart = 0;
+        VinylSelectablePart->CarSlotID = CARSLOTID_VINYL_LAYER0;
+        VinylSelectablePart->UpgradeLevel = 0;
+        VinylSelectablePart->PhysicsType = (Physics_Upgrades_Type)7;
+        VinylSelectablePart->PerformancePkg = 0;
+        VinylSelectablePart->PartState = (eCustomizePartState)1;
+        VinylSelectablePart->Price = 0;
+        VinylSelectablePart->JunkmanPart = 0;
         InstalledVinyl = VinylSelectablePart;
     }
     else
     {
         InstalledVinyl = 0;
     }
-    //if (CarCustomizeManager_IsPartInstalled((DWORD*)_gCarCustomizeManager, InstalledVinyl)) InstalledVinyl[8] = 16;
+    //if (CarCustomizeManager_IsPartInstalled(gCarCustomizeManager, (DWORD*)InstalledVinyl)) InstalledVinyl->PartState = (eCustomizePartState)16;
 
-    StockVinylIconOption = (DWORD*)j_malloc(0x5C);
+    StockVinylIconOption = (SetStockPartOption*)j_malloc(sizeof(SetStockPartOption));
     //v16 = 0;
     if (StockVinylIconOption)
     {
         IconOption_Create(StockVinylIconOption, 0x21F3D114, 0x60A662F5, 0); // VINYL_STOCK, CO_RETURN_TO_STOCK
-        StockVinylIconOption[19] = _nullString;
-        StockVinylIconOption[21] = 1;
-        StockVinylIconOption[20] = 0x4010401;
-        StockVinylIconOption[0] = SetStockPartOption_vtable;
-        StockVinylIconOption[22] = (DWORD)InstalledVinyl;
-        *((BYTE*)StockVinylIconOption + 69) = 1;
+        StockVinylIconOption->ToPkg = (const char*)_nullString;
+        StockVinylIconOption->UnlockStatus = (eCustomizePartState)1;
+        StockVinylIconOption->Category = 0x4010401;
+        *(DWORD*)StockVinylIconOption = SetStockPartOption_vtable;
+        StockVinylIconOption->StockPart = InstalledVinyl;
+        StockVinylIconOption->bReactImmediately = 1;
     }
     else
     {
@@ -1539,45 +1541,45 @@ int __fastcall CustomizeSub_SetupVinylGroups(DWORD* _CustomizeSub, void* EDX_Unu
         CustomizeCategoryScreen_AddCustomOption(_CustomizeSub, *(char**)g_pCustomizePartsPkg, VinylBrandIconHash, VinylBrandNameHash, MenuID::Customize_Vinyls_First + i);
     }
 
-    AVinylPart[0] = SelectablePart_vtable;
-    AVinylPart[3] = 0;
-    AVinylPart[4] = CARSLOTID_VINYL_LAYER0; // VINYL_LAYER0
-    AVinylPart[5] = 0;
-    AVinylPart[6] = 7;
-    *((BYTE*)AVinylPart + 0x1C) = 0;
-    AVinylPart[8] = 1;
-    AVinylPart[9] = 0;
-    *((BYTE*)AVinylPart + 40) = 0;
+    *(DWORD*)AVinylPart = SelectablePart_vtable;
+    AVinylPart->ThePart = 0;
+    AVinylPart->CarSlotID = CARSLOTID_VINYL_LAYER0; // VINYL_LAYER0
+    AVinylPart->UpgradeLevel = 0;
+    AVinylPart->PhysicsType = (Physics_Upgrades_Type)7;
+    AVinylPart->PerformancePkg = 0;
+    AVinylPart->PartState = (eCustomizePartState)1;
+    AVinylPart->Price = 0;
+    AVinylPart->JunkmanPart = 0;
 
-    VinylShoppingCartItem = CarCustomizeManager_IsPartTypeInCart((DWORD*)_gCarCustomizeManager, AVinylPart); // ShoppingCartItem
+    VinylShoppingCartItem = (ShoppingCartItem*)CarCustomizeManager_IsPartTypeInCart(gCarCustomizeManager, AVinylPart); // ShoppingCartItem
 
     if (VinylShoppingCartItem)
     {
-        SelectablePartInCart = *(DWORD*)(VinylShoppingCartItem + 12); // SelectablePart
+        SelectablePartInCart = VinylShoppingCartItem->ToBuy; // SelectablePart
         if (SelectablePartInCart)
         {
-            TheVinylPart = *(DWORD*)(SelectablePartInCart + 12); // CarPart
+            TheVinylPart = SelectablePartInCart->ThePart; // CarPart
             if (TheVinylPart)
-                _CustomizeSub[107] = CustomizeSub_GetVinylGroupIndex(*((BYTE*)TheVinylPart + 5) & 0x1F) - HasNoCustomVinyls;
+                _CustomizeSub->InCartPartOptionIndex = CustomizeSub_GetVinylGroupIndex(TheVinylPart->GroupNumber_UpgradeLevel & 0x1F) - HasNoCustomVinyls;
             else
-                _CustomizeSub[107] = 1;
+                _CustomizeSub->InCartPartOptionIndex = 1;
         }
     }
-    CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle((DWORD*)(*((DWORD*)FEDatabase + 4) + 0x414), *((BYTE*)FECarRecord + 16));
-    CarType = FECarRecord_GetType(FECarRecord);
-    InstalledPart = FECustomizationRecord_GetInstalledPart(CustomizationRecord, CarType, CARSLOTID_VINYL_LAYER0); // VINYL_LAYER0
+    CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle(FEDatabase->CurrentUserProfiles[0]->GetPlayersCarStable(), TheFECarRecord->Customization);
+    CarType = FECarRecord_GetType(TheFECarRecord);
+    InstalledPart = (CarPart*)FECustomizationRecord_GetInstalledPart(CustomizationRecord, CarType, CARSLOTID_VINYL_LAYER0); // VINYL_LAYER0
     if (InstalledPart)
-        _CustomizeSub[106] = CustomizeSub_GetVinylGroupIndex(*((BYTE*)InstalledPart + 5) & 0x1F) - HasNoCustomVinyls;
+        _CustomizeSub->InstalledPartOptionIndex = CustomizeSub_GetVinylGroupIndex(InstalledPart->GroupNumber_UpgradeLevel & 0x1F) - HasNoCustomVinyls;
     else
-        _CustomizeSub[106] = 1;
-    PreviousMenu = _CustomizeSub[85];
+        _CustomizeSub->InstalledPartOptionIndex = 1;
+    PreviousMenu = _CustomizeSub->FromCategory;
     if (PreviousMenu == MenuID::CustomizeCategory_Visual)
     {
-        InitialPosition = _CustomizeSub[107];
+        InitialPosition = _CustomizeSub->InCartPartOptionIndex;
         if (!InitialPosition)
         {
-            if (_CustomizeSub[106])
-                IconScrollerMenu_SetInitialOption(_CustomizeSub, _CustomizeSub[106]);
+            if (_CustomizeSub->InstalledPartOptionIndex)
+                IconScrollerMenu_SetInitialOption(_CustomizeSub, _CustomizeSub->InstalledPartOptionIndex);
             else
                 IconScrollerMenu_SetInitialOption(_CustomizeSub, 1);
             goto LABEL_26;
@@ -1585,30 +1587,28 @@ int __fastcall CustomizeSub_SetupVinylGroups(DWORD* _CustomizeSub, void* EDX_Unu
     }
     else
     {
-        InitialPosition = IconScroller_GetOptionIndexWithID(_CustomizeSub + 11, EDX_Unused, PreviousMenu);
+        InitialPosition = IconScroller_GetOptionIndexWithID(&_CustomizeSub->Options, EDX_Unused, PreviousMenu);
     }
-    if (*((BYTE*)_CustomizeSub + 297))
+    if (_CustomizeSub->bFadeInIconsImmediately)
     {
-        _CustomizeSub[68] = 0;
-        *((BYTE*)_CustomizeSub + 284) = 0;
-        *((BYTE*)_CustomizeSub + 281) = 1;
-        *((BYTE*)_CustomizeSub + 282) = 0;
+        _CustomizeSub->Options.fCurFadeTime = 0.0f;
+        _CustomizeSub->Options.bDelayUpdate = 0;
+        _CustomizeSub->Options.bFadingIn = 1;
+        _CustomizeSub->Options.bFadingOut = 0;
     }
-    (*(void(__thiscall**)(DWORD*, unsigned int))(_CustomizeSub[11] + 64))(_CustomizeSub + 11, InitialPosition);
+    (*(void(__thiscall**)(DWORD*, unsigned int))((BYTE*)_CustomizeSub->Options.vtable + 64))((DWORD*)&_CustomizeSub->Options, InitialPosition);
 LABEL_26:
-    result = _CustomizeSub[85];
+    result = _CustomizeSub->FromCategory;
     if (result >= MenuID::Customize_Vinyls_Min && result <= VinylGroupsCount + MenuID::Customize_Vinyls_First)
-        _CustomizeSub[85] = MenuID::CustomizeCategory_Visual;
+        _CustomizeSub->FromCategory = MenuID::CustomizeCategory_Visual;
     return result;
 }
 
-int __fastcall CustomizeSub_Setup(DWORD* _CustomizeSub, void* EDX_Unused)
+int __fastcall CustomizeSub_Setup(CustomizeSub* _CustomizeSub, void* EDX_Unused)
 {
-    DWORD* CustomizeSub;
     unsigned int MenuID;
 
-    CustomizeSub = _CustomizeSub;
-    MenuID = *((DWORD*)_CustomizeSub + 84);
+    MenuID = _CustomizeSub->Category;
 
     switch (MenuID)
     {
@@ -1657,19 +1657,21 @@ int __fastcall CustomizeSub_Setup(DWORD* _CustomizeSub, void* EDX_Unused)
     return CustomizeSub_RefreshHeader(_CustomizeSub);
 }
 
-void __fastcall CustomizeSub_NotificationMessage(DWORD* _CustomizeSub, void* EDX_Unused, DWORD MessageHash, DWORD* FEObject, DWORD param1, DWORD param2)
+void __fastcall CustomizeSub_NotificationMessage(CustomizeSub* _CustomizeSub, void* EDX_Unused, DWORD MessageHash, FEObject* FEObject, DWORD param1, DWORD param2)
 {
-    DWORD* TheOption, * TheSelectablePart, * TheCarPart;
+    CustomizeMainOption* TheOption;
+    ShoppingCartItem* TheCartItem; // IsPartTypeInCart returns the cart item
+    CarPart* TheCarPart;
     unsigned int RimBrand;
     int OptionMenuID, CarSlotID;
 
-    DWORD* _PartOption = (DWORD*)_CustomizeSub[14];
-    short PartMenuID = _PartOption[20];
-    int CurrentMenuID = _CustomizeSub[84];
+    SetStockPartOption* _PartOption = (SetStockPartOption*)_CustomizeSub->Options.pCurrentNode; // CustomizeMainOption (SetStockPartOption for the stock option)
+    short PartMenuID = _PartOption->Category;
+    int CurrentMenuID = _CustomizeSub->Category;
 
     // Get CarType Info
-    void* FECarRecord = *(void**)_FECarRecord;
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
     if (((CurrentMenuID == MenuID::CustomizeCategory_Parts && PartMenuID == MenuID::Customize_Parts_Rims)
         || (CurrentMenuID == MenuID::CustomizeCategory_Visual && (PartMenuID == MenuID::Customize_Visual_RimPaint || PartMenuID == MenuID::Customize_Visual_Tires)))
@@ -1688,24 +1690,24 @@ void __fastcall CustomizeSub_NotificationMessage(DWORD* _CustomizeSub, void* EDX
     case 0xC519BFC3: // PAD_BUTTON4
         if (/*(*((BYTE*)FEDatabase + 300) & 1) == 0 && !*(bool*)g_bTestCareerCustomization && */CurrentMenuID == MenuID::CustomizeCategory_Performance) // Career Mode (canceled) & Performance Menu
         {
-            DialogInterface_ShowTwoButtons((char const*)_CustomizeSub[4], "", 3, 0x70E01038, 0x417B25E4, 0x6820E23E, 0xB4EDEB6D, 0, 0x892CB612); // COMMON_YES, COMMON_NO, YesButton, NoButton, CD_MAX_PERFORMANCE_DLG
-            (*(void(__thiscall**)(DWORD*))(*_CustomizeSub + 12))(_CustomizeSub); // RefreshHeader
+            DialogInterface_ShowTwoButtons(_CustomizeSub->PackageFilename, "", 3, 0x70E01038, 0x417B25E4, 0x6820E23E, 0xB4EDEB6D, 0, 0x892CB612); // COMMON_YES, COMMON_NO, YesButton, NoButton, CD_MAX_PERFORMANCE_DLG
+            (*(void(__thiscall**)(DWORD*))((BYTE*)_CustomizeSub->vtable + 12))((DWORD*)_CustomizeSub); // RefreshHeader
         }
         break;
 
     case 0xB4EDEB6D: // NoButton
     LABEL_59:
-        *((BYTE*)_CustomizeSub + 87) = 1;
-        (*(void(__thiscall**)(DWORD*))(*_CustomizeSub + 12))(_CustomizeSub); // RefreshHeader
+        _CustomizeSub->Options.bReactToInput = 1;
+        (*(void(__thiscall**)(DWORD*))((BYTE*)_CustomizeSub->vtable + 12))((DWORD*)_CustomizeSub); // RefreshHeader
         break;
 
     case 0xC407210: // BUTTON_PRESSED
         if (PartMenuID >= MenuID::Customize_Decals_Windshield && PartMenuID <= MenuID::Customize_Decals_RightQuarter)
             *(int*)CustomizeDecals_CurrentDecalLocation = PartMenuID;
-        (*(void(__thiscall**)(DWORD*))(*_PartOption + 8))(_PartOption);// IsStockOption (dunno why called here)
-        if (!(*(bool(__thiscall**)(DWORD*))(*_PartOption + 8))(_PartOption) // IsStockOption
-            || (*(DWORD*)(_PartOption[22] + 32) & 0xF0) != 16
-            || !_CustomizeSub[107])
+        (*(void(__thiscall**)(DWORD*))(*(DWORD*)_PartOption + 8))((DWORD*)_PartOption);// IsStockOption (dunno why called here)
+        if (!(*(bool(__thiscall**)(DWORD*))(*(DWORD*)_PartOption + 8))((DWORD*)_PartOption) // IsStockOption
+            || (_PartOption->StockPart->PartState & 0xF0) != 16
+            || !_CustomizeSub->InCartPartOptionIndex)
         {
             goto LABEL_34;
         }
@@ -1715,9 +1717,9 @@ void __fastcall CustomizeSub_NotificationMessage(DWORD* _CustomizeSub, void* EDX
             CarSlotID = CARSLOTID_VINYL_LAYER0;
             for (int i = 0; i < 4; ++i)
             {
-                TheSelectablePart = (DWORD*)CarCustomizeManager_IsPartTypeInCart_ID((DWORD*)_gCarCustomizeManager, i + CARSLOTID_VINYL_COLOUR0_0);
-                if (TheSelectablePart)
-                    CarCustomizeManager_RemoveFromCart((DWORD*)_gCarCustomizeManager, TheSelectablePart);
+                TheCartItem = (ShoppingCartItem*)CarCustomizeManager_IsPartTypeInCart_ID(gCarCustomizeManager, i + CARSLOTID_VINYL_COLOUR0_0);
+                if (TheCartItem)
+                    CarCustomizeManager_RemoveFromCart(gCarCustomizeManager, TheCartItem);
             }
         }
         else
@@ -1725,35 +1727,35 @@ void __fastcall CustomizeSub_NotificationMessage(DWORD* _CustomizeSub, void* EDX
             if (PartMenuID != MenuID::Customize_Rims_Min)
             {
             LABEL_34:
-                if (bStrICmp((char*)_CustomizeSub[4], *(char**)g_pCustomizeSubTopPkg)
-                    && bStrICmp((char*)_CustomizeSub[4], *(char**)g_pCustomizeSubPkg))
+                if (bStrICmp((char*)_CustomizeSub->PackageFilename, *(char**)g_pCustomizeSubTopPkg)
+                    && bStrICmp((char*)_CustomizeSub->PackageFilename, *(char**)g_pCustomizeSubPkg))
                 {
                     return;
                 }
-                CurrentMenuID = _CustomizeSub[84];
+                CurrentMenuID = _CustomizeSub->Category;
                 if (CurrentMenuID != MenuID::Customize_Parts_Rims)
                 {
                     if (CurrentMenuID == MenuID::Customize_Visual_Vinyls)
                     {
-                        if (sub_50E780(_CustomizeSub + 11) == 1) // IconPanel_GetIndex??
+                        if (sub_50E780((DWORD*)&_CustomizeSub->Options) == 1) // IconPanel_GetIndex??
                         {
-                            TheSelectablePart = (DWORD*)CarCustomizeManager_IsPartTypeInCart_ID((DWORD*)_gCarCustomizeManager, CARSLOTID_VINYL_LAYER0);
-                            if (TheSelectablePart)
+                            TheCartItem = (ShoppingCartItem*)CarCustomizeManager_IsPartTypeInCart_ID(gCarCustomizeManager, CARSLOTID_VINYL_LAYER0);
+                            if (TheCartItem)
                             {
-                                TheCarPart = *(DWORD**)(TheSelectablePart[3] + 12);
+                                TheCarPart = TheCartItem->ToBuy->ThePart;
                                 if (TheCarPart)
-                                    _CustomizeSub[107] = CustomizeSub_GetVinylGroupIndex(*((BYTE*)TheCarPart + 5) & 0x1F);
+                                    _CustomizeSub->InCartPartOptionIndex = CustomizeSub_GetVinylGroupIndex(TheCarPart->GroupNumber_UpgradeLevel & 0x1F);
                                 else
-                                    _CustomizeSub[107] = 1;
+                                    _CustomizeSub->InCartPartOptionIndex = 1;
                             }
-                            TheCarPart = (DWORD*)CarCustomizeManager_GetInstalledCarPart((DWORD*)_gCarCustomizeManager, CARSLOTID_VINYL_LAYER0);
+                            TheCarPart = (CarPart*)CarCustomizeManager_GetInstalledCarPart(gCarCustomizeManager, CARSLOTID_VINYL_LAYER0);
                             if (TheCarPart)
                             {
-                                _CustomizeSub[106] = CustomizeSub_GetVinylGroupIndex(*((BYTE*)TheCarPart + 5) & 0x1F);
+                                _CustomizeSub->InstalledPartOptionIndex = CustomizeSub_GetVinylGroupIndex(TheCarPart->GroupNumber_UpgradeLevel & 0x1F);
                             }
                             else
                             {
-                                _CustomizeSub[106] = 1;
+                                _CustomizeSub->InstalledPartOptionIndex = 1;
                             }
                             goto LABEL_59;
                         }
@@ -1763,23 +1765,23 @@ void __fastcall CustomizeSub_NotificationMessage(DWORD* _CustomizeSub, void* EDX
                         switch (PartMenuID)
                         {
                         case MenuID::Customize_Visual_RimPaint: // Rim paint
-                            if (CarCustomizeManager_AreAllRimsStock((DWORD*)_gCarCustomizeManager, EDX_Unused) && !(CarConfigs[CarTypeID].Textures.TireInnerMask)) // If both rims are stock and no tire inner mask
+                            if (CarCustomizeManager_AreAllRimsStock(gCarCustomizeManager, EDX_Unused) && !(CarConfigs[CarTypeID].Textures.TireInnerMask)) // If both rims are stock and no tire inner mask
                             {
-                                DialogInterface_ShowOneButton((char const*)_CustomizeSub[4], "", 1, 0x417B2601, 0xB4EDEB6D, 0xBDB19A9F); // COMMON_OK, NoButton, CUSTOMIZE_CANT_PAINT_STOCK_RIMS
+                                DialogInterface_ShowOneButton(_CustomizeSub->PackageFilename, "", 1, 0x417B2601, 0xB4EDEB6D, 0xBDB19A9F); // COMMON_OK, NoButton, CUSTOMIZE_CANT_PAINT_STOCK_RIMS
                                 return;
                             }
-                            cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, (const char*)_PartOption[19], _PartOption[20], 0, 0);
+                            cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, _PartOption->ToPkg, _PartOption->Category, 0, 0);
                             break;
                             
                         case MenuID::Customize_Visual_Tires: // Tires
-                            if (CarCustomizeManager_AreAllRimsStock((DWORD*)_gCarCustomizeManager, EDX_Unused)) // If both rims are stock
+                            if (CarCustomizeManager_AreAllRimsStock(gCarCustomizeManager, EDX_Unused)) // If both rims are stock
                             {
-                                DialogInterface_ShowOneButton((char const*)_CustomizeSub[4], "", 1, 0x417B2601, 0xB4EDEB6D, 0x6EAD8563); // COMMON_OK, NoButton, CUSTOMIZE_CANT_CHANGE_TIRES_OF_STOCK_RIMS
+                                DialogInterface_ShowOneButton(_CustomizeSub->PackageFilename, "", 1, 0x417B2601, 0xB4EDEB6D, 0x6EAD8563); // COMMON_OK, NoButton, CUSTOMIZE_CANT_CHANGE_TIRES_OF_STOCK_RIMS
                                 return;
                             }
 
                             SwitchPackage:
-                            cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, (const char*)_PartOption[19], _PartOption[20], 0, 0);
+                            cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, _PartOption->ToPkg, _PartOption->Category, 0, 0);
                             break;
                             
                         default:
@@ -1793,7 +1795,7 @@ void __fastcall CustomizeSub_NotificationMessage(DWORD* _CustomizeSub, void* EDX
                         case MenuID::Customize_Parts_Rims: // Rims
                             if (SeparateRims)
                             {
-                                DialogInterface_ShowThreeButtons((char const*)_CustomizeSub[4], "", 3,
+                                DialogInterface_ShowThreeButtons(_CustomizeSub->PackageFilename, "", 3,
                                     CT_bStringHash("CUSTOMIZE_FRONT_WHEEL"),
                                     CT_bStringHash("CUSTOMIZE_REAR_WHEEL"),
                                     CT_bStringHash("CUSTOMIZE_ALL_WHEELS"),
@@ -1816,44 +1818,44 @@ void __fastcall CustomizeSub_NotificationMessage(DWORD* _CustomizeSub, void* EDX
                         }
                     }
                 LABEL_44:
-                    cFEng_QueuePackageMessage((int*)*(DWORD**)cFEng_mInstance, 0x587C018B, (const char*)_CustomizeSub[4], 0);
+                    cFEng_QueuePackageMessage((int*)*(DWORD**)cFEng_mInstance, 0x587C018B, _CustomizeSub->PackageFilename, 0);
                     return;
                 }
-                if (!_PartOption || (*(int(__thiscall**)(DWORD*, DWORD*))(_CustomizeSub[11] + 36))(_CustomizeSub + 11, _PartOption) != 1) // IconPanel_GetOptionIndex
+                if (!_PartOption || (*(int(__thiscall**)(DWORD*, DWORD*))((BYTE*)_CustomizeSub->Options.vtable + 36))((DWORD*)&_CustomizeSub->Options, (DWORD*)_PartOption) != 1) // IconPanel_GetOptionIndex
                 {
                     goto LABEL_44;
                 }
-                TheSelectablePart = (DWORD*)CarCustomizeManager_IsPartTypeInCart_ID((DWORD*)_gCarCustomizeManager, RimsToCustomize < 0 ? CARSLOTID_REAR_WHEEL : CARSLOTID_FRONT_WHEEL);
-                if (TheSelectablePart)
+                TheCartItem = (ShoppingCartItem*)CarCustomizeManager_IsPartTypeInCart_ID(gCarCustomizeManager, RimsToCustomize < 0 ? CARSLOTID_REAR_WHEEL : CARSLOTID_FRONT_WHEEL);
+                if (TheCartItem)
                 {
-                    RimBrand = CarPart_GetAppliedAttributeUParam(*(DWORD**)(TheSelectablePart[3] + 12), 0xEBB03E66, 0);
-                    _CustomizeSub[107] = CustomizeSub_GetRimBrandIndex(_CustomizeSub, EDX_Unused, RimBrand);
+                    RimBrand = CarPart_GetAppliedAttributeUParam(TheCartItem->ToBuy->ThePart, 0xEBB03E66, 0);
+                    _CustomizeSub->InCartPartOptionIndex = CustomizeSub_GetRimBrandIndex(_CustomizeSub, EDX_Unused, RimBrand);
                 }
-                TheCarPart = (DWORD*)CarCustomizeManager_GetInstalledCarPart((DWORD*)_gCarCustomizeManager, RimsToCustomize < 0 ? CARSLOTID_REAR_WHEEL : CARSLOTID_FRONT_WHEEL);
+                TheCarPart = (CarPart*)CarCustomizeManager_GetInstalledCarPart(gCarCustomizeManager, RimsToCustomize < 0 ? CARSLOTID_REAR_WHEEL : CARSLOTID_FRONT_WHEEL);
                 if (TheCarPart)
                 {
                     RimBrand = CarPart_GetAppliedAttributeUParam(TheCarPart, 0xEBB03E66, 0);
-                    _CustomizeSub[106] = CustomizeSub_GetRimBrandIndex(_CustomizeSub, EDX_Unused, RimBrand);
+                    _CustomizeSub->InstalledPartOptionIndex = CustomizeSub_GetRimBrandIndex(_CustomizeSub, EDX_Unused, RimBrand);
                 }
                 goto LABEL_59;
             }
             CarSlotID = RimsToCustomize < 0 ? CARSLOTID_REAR_WHEEL : CARSLOTID_FRONT_WHEEL;
         }
-        TheSelectablePart = (DWORD*)CarCustomizeManager_IsPartTypeInCart_ID((DWORD*)_gCarCustomizeManager, CarSlotID);
-        if (TheSelectablePart)
+        TheCartItem = (ShoppingCartItem*)CarCustomizeManager_IsPartTypeInCart_ID(gCarCustomizeManager, CarSlotID);
+        if (TheCartItem)
         {
-            CarCustomizeManager_RemoveFromCart((DWORD*)_gCarCustomizeManager, TheSelectablePart);
-            _CustomizeSub[107] = 0;
-            (*(void(__thiscall**)(DWORD*))(*_CustomizeSub + 12))(_CustomizeSub); // RefreshHeader
+            CarCustomizeManager_RemoveFromCart(gCarCustomizeManager, TheCartItem);
+            _CustomizeSub->InCartPartOptionIndex = 0;
+            (*(void(__thiscall**)(DWORD*))((BYTE*)_CustomizeSub->vtable + 12))((DWORD*)_CustomizeSub); // RefreshHeader
         }
         goto LABEL_34;
     case 0x5A928018:
-        if (_CustomizeSub[107])
+        if (_CustomizeSub->InCartPartOptionIndex)
         {
-            TheOption = IconPanel_GetOption(_CustomizeSub + 11, _CustomizeSub[107]);
+            TheOption = (CustomizeMainOption*)IconPanel_GetOption(&_CustomizeSub->Options, _CustomizeSub->InCartPartOptionIndex);
             if (TheOption)
             {
-                OptionMenuID = TheOption[20];
+                OptionMenuID = TheOption->Category;
                 if (OptionMenuID == MenuID::Customize_Parts_Rims)
                 {
                     CarSlotID = RimsToCustomize < 0 ? CARSLOTID_REAR_WHEEL : CARSLOTID_FRONT_WHEEL;
@@ -1864,18 +1866,18 @@ void __fastcall CustomizeSub_NotificationMessage(DWORD* _CustomizeSub, void* EDX
                         return;
                     CarSlotID = CARSLOTID_VINYL_LAYER0; // VINYL_LAYER0
                 }
-                if (!CarCustomizeManager_IsPartTypeInCart_ID((DWORD*)_gCarCustomizeManager, CarSlotID))
+                if (!CarCustomizeManager_IsPartTypeInCart_ID(gCarCustomizeManager, CarSlotID))
                 {
-                    _CustomizeSub[107] = 0;
-                    (*(void(__thiscall**)(DWORD*))(*_CustomizeSub + 12))(_CustomizeSub); // RefreshHeader
+                    _CustomizeSub->InCartPartOptionIndex = 0;
+                    (*(void(__thiscall**)(DWORD*))((BYTE*)_CustomizeSub->vtable + 12))((DWORD*)_CustomizeSub); // RefreshHeader
                 }
             }
         }
         break;
     
 	case 0x6820E23E: // YesButton
-        CarCustomizeManager_MaxOutPerformance((DWORD*)_gCarCustomizeManager);
-        (*(void(__thiscall**)(DWORD*))(*_CustomizeSub + 12))(_CustomizeSub); // RefreshHeader
+        CarCustomizeManager_MaxOutPerformance(gCarCustomizeManager);
+        (*(void(__thiscall**)(DWORD*))((BYTE*)_CustomizeSub->vtable + 12))((DWORD*)_CustomizeSub); // RefreshHeader
         break;
 
     case 0xCA1DB6BE: // CUSTOMIZE_FRONT_WHEEL

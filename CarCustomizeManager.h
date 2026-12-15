@@ -6,12 +6,14 @@
 #include "InGameFunctions.h"
 #include "Helpers.h"
 
-bool __fastcall CarCustomizeManager_IsCastrolCar(DWORD* CarCustomizeManager, int edx_unused)
+#include "CarPart.h"
+
+bool __fastcall CarCustomizeManager_IsCastrolCar(CarCustomizeManager* _CarCustomizeManager, int edx_unused)
 {
     bool result; // al
 
     int CarType; // eax
-    CarType = FECarRecord_GetType(*(void**)_FECarRecord);
+    CarType = FECarRecord_GetType(*(FECarRecord**)_FECarRecord);
 
     int EngineType = CarConfigs[CarType].Main.EngineType;
 
@@ -22,10 +24,10 @@ bool __fastcall CarCustomizeManager_IsCastrolCar(DWORD* CarCustomizeManager, int
     return result;
 }
 
-bool __fastcall CarCustomizeManager_IsRotaryCar(DWORD* CarCustomizeManager, int edx_unused)
+bool __fastcall CarCustomizeManager_IsRotaryCar(CarCustomizeManager* _CarCustomizeManager, int edx_unused)
 {
     int CarType; // eax
-    CarType = FECarRecord_GetType(*(void**)_FECarRecord);
+    CarType = FECarRecord_GetType(*(FECarRecord**)_FECarRecord);
 
     int EngineType = CarConfigs[CarType].Main.EngineType;
 
@@ -33,7 +35,7 @@ bool __fastcall CarCustomizeManager_IsRotaryCar(DWORD* CarCustomizeManager, int 
     else return EngineType == 2;
 }
 
-int __fastcall CarCustomizeManager_GetPartPrice(DWORD* _CarCustomizeManager, void* EDX_Unused, DWORD* TheSelectablePart)
+int __fastcall CarCustomizeManager_GetPartPrice(CarCustomizeManager* _CarCustomizeManager, void* EDX_Unused, SelectablePart* TheSelectablePart)
 {
     int PerfPartType; // ebx MAPDST
     int MaxLevel; // eax MAPDST
@@ -46,11 +48,11 @@ int __fastcall CarCustomizeManager_GetPartPrice(DWORD* _CarCustomizeManager, voi
     int Cost = 0;
     if (TheSelectablePart && !CustomizeIsInBackRoom())
     {
-        if (*((BYTE*)TheSelectablePart + 28))   // Performance Parts
+        if (TheSelectablePart->PerformancePkg)   // Performance Parts
         {
-            PerfPartType = TheSelectablePart[6];
-            MaxLevel = Physics_Upgrades_GetMaxLevel(_CarCustomizeManager + 2, PerfPartType);
-            PerfPartLevel = TheSelectablePart[5];
+            PerfPartType = TheSelectablePart->PhysicsType;
+            MaxLevel = Physics_Upgrades_GetMaxLevel(&_CarCustomizeManager->ThePVehicle, PerfPartType);
+            PerfPartLevel = TheSelectablePart->UpgradeLevel;
             MaxPackages = CarCustomizeManager_GetMaxPackages(_CarCustomizeManager, PerfPartType);
             UpgradeLevel = PerfPartLevel - MaxLevel + MaxPackages;
             UnlockFilter = CarCustomizeManager_GetUnlockFilter();
@@ -58,8 +60,8 @@ int __fastcall CarCustomizeManager_GetPartPrice(DWORD* _CarCustomizeManager, voi
         }
         else
         {
-            DWORD* TheCarPart = (DWORD*)TheSelectablePart[3];
-            CarSlotID = TheSelectablePart[4];
+            CarPart* TheCarPart = TheSelectablePart->ThePart;
+            CarSlotID = TheSelectablePart->CarSlotID;
 
             switch (CarSlotID)// Body and Visual Parts
             {
@@ -81,7 +83,7 @@ int __fastcall CarCustomizeManager_GetPartPrice(DWORD* _CarCustomizeManager, voi
     return Cost;
 }
 
-void __declspec(naked) IsNewCodeCaveParts()
+void __declspec(naked) CarCustomizeManager_IsCategoryNew_PartsCodeCave()
 {
     _asm
     {
@@ -97,7 +99,7 @@ void __declspec(naked) IsNewCodeCaveParts()
     }
 }
 
-void __declspec(naked) IsNewCodeCaveRims()
+void __declspec(naked) CarCustomizeManager_IsCategoryNew_RimsCodeCave()
 {
     _asm
     {
@@ -108,7 +110,7 @@ void __declspec(naked) IsNewCodeCaveRims()
     }
 }
 
-void __declspec(naked) IsNewCodeCaveVisual()
+void __declspec(naked) CarCustomizeManager_IsCategoryNew_VisualCodeCave()
 {
     _asm
     {
@@ -124,7 +126,7 @@ void __declspec(naked) IsNewCodeCaveVisual()
     }
 }
 
-void __declspec(naked) IsLockedCodeCaveParts()
+void __declspec(naked) CarCustomizeManager_IsCategoryLocked_PartsCodeCave()
 {
     _asm
     {
@@ -141,7 +143,7 @@ void __declspec(naked) IsLockedCodeCaveParts()
     }
 }
 
-void __declspec(naked) IsLockedCodeCaveVisual()
+void __declspec(naked) CarCustomizeManager_IsCategoryLocked_VisualCodeCave()
 {
     _asm
     {
@@ -158,33 +160,33 @@ void __declspec(naked) IsLockedCodeCaveVisual()
     }
 }
 
-DWORD* __fastcall CarCustomizeManager_GetRealStockCarPart(DWORD* _CarCustomizeManager, void* EDX_Unused, int CarSlotID)
+CarPart* __fastcall CarCustomizeManager_GetRealStockCarPart(CarCustomizeManager* _CarCustomizeManager, void* EDX_Unused, int CarSlotID)
 {
-	int CarType = FECarRecord_GetType(*(void**)_FECarRecord);
+	int CarType = FECarRecord_GetType(*(FECarRecord**)_FECarRecord);
 	return FindPartWithLevel(CarType, CarSlotID, 0);
 }
 
-bool __fastcall CarCustomizeManager_IsFrontRimStock(DWORD* _CarCustomizeManager, void* EDX_Unused)
+bool __fastcall CarCustomizeManager_IsFrontRimStock(CarCustomizeManager* _CarCustomizeManager, void* EDX_Unused)
 {
-	DWORD* StockFrontWheel = CarCustomizeManager_GetRealStockCarPart((DWORD*)_gCarCustomizeManager, EDX_Unused, CARSLOTID_FRONT_WHEEL);
-	DWORD* InstalledFrontWheel = CarCustomizeManager_GetInstalledCarPart((DWORD*)_gCarCustomizeManager, CARSLOTID_FRONT_WHEEL);
+	CarPart* StockFrontWheel = CarCustomizeManager_GetRealStockCarPart(gCarCustomizeManager, EDX_Unused, CARSLOTID_FRONT_WHEEL);
+	CarPart* InstalledFrontWheel = CarCustomizeManager_GetInstalledCarPart(gCarCustomizeManager, CARSLOTID_FRONT_WHEEL);
 	return StockFrontWheel == InstalledFrontWheel;
 }
 
-bool __fastcall CarCustomizeManager_IsRearRimStock(DWORD* _CarCustomizeManager, void* EDX_Unused)
+bool __fastcall CarCustomizeManager_IsRearRimStock(CarCustomizeManager* _CarCustomizeManager, void* EDX_Unused)
 {
-	DWORD* StockRearWheel = CarCustomizeManager_GetRealStockCarPart((DWORD*)_gCarCustomizeManager, EDX_Unused, CARSLOTID_REAR_WHEEL);
-	DWORD* InstalledRearWheel = CarCustomizeManager_GetInstalledCarPart((DWORD*)_gCarCustomizeManager, CARSLOTID_REAR_WHEEL);
+	CarPart* StockRearWheel = CarCustomizeManager_GetRealStockCarPart(gCarCustomizeManager, EDX_Unused, CARSLOTID_REAR_WHEEL);
+	CarPart* InstalledRearWheel = CarCustomizeManager_GetInstalledCarPart(gCarCustomizeManager, CARSLOTID_REAR_WHEEL);
 	return StockRearWheel == InstalledRearWheel;
 }
 
-bool __fastcall CarCustomizeManager_IsRearRimInstalled(DWORD* _CarCustomizeManager, void* EDX_Unused)
+bool __fastcall CarCustomizeManager_IsRearRimInstalled(CarCustomizeManager* _CarCustomizeManager, void* EDX_Unused)
 {
-	DWORD* InstalledRearWheel = CarCustomizeManager_GetInstalledCarPart((DWORD*)_gCarCustomizeManager, CARSLOTID_REAR_WHEEL);
+	CarPart* InstalledRearWheel = CarCustomizeManager_GetInstalledCarPart(gCarCustomizeManager, CARSLOTID_REAR_WHEEL);
 	return InstalledRearWheel;
 }
 
-bool __fastcall CarCustomizeManager_AreAllRimsStock(DWORD* _CarCustomizeManager, void* EDX_Unused)
+bool __fastcall CarCustomizeManager_AreAllRimsStock(CarCustomizeManager* _CarCustomizeManager, void* EDX_Unused)
 {
     return CarCustomizeManager_IsFrontRimStock(_CarCustomizeManager, 0) && 
 		(!CarCustomizeManager_IsRearRimInstalled(_CarCustomizeManager, 0) || CarCustomizeManager_IsRearRimStock(_CarCustomizeManager, 0));
@@ -194,24 +196,24 @@ bool CarCustomizeManager_IsCareerMode_CheckTCC()
 {
     bool result = 1;
     bool Test = !*(bool*)g_bTestCareerCustomization;
-    DWORD* FEDatabase = *(DWORD**)_FEDatabase;
+    cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
 
     if (TestCareerCustomization) Test = 1;
 
-    if ((*((BYTE*)FEDatabase + 300) & 1) == 0 && Test) result = 0;
+    if ((*(BYTE*)&FEDatabase->FEGameMode & 1) == 0 && Test) result = 0;
     return result;
 }
 
 bool CarCustomizeManager_CanEnterBackroom()
 {
-	DWORD* FEDatabase = *(DWORD**)_FEDatabase;
+	cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
 	int NumMarkers;
 
 	if (CustomizeIsInBackRoom()) return 0; // Already in backroom
-	if ((*((BYTE*)FEDatabase + 300) & 1)) // Career mode
+	if ((*(BYTE*)&FEDatabase->FEGameMode & 1)) // Career mode
 	{
 		// If in career mode, check number of markers
-		NumMarkers = FEMarkerManager_GetNumCustomizeMarkers((DWORD*)TheFEMarkerManager);
+		NumMarkers = FEMarkerManager_GetNumCustomizeMarkers(gFEMarkerManager);
 		if (!NumMarkers) return 0;
 	}
 	else // My Cars
@@ -222,63 +224,62 @@ bool CarCustomizeManager_CanEnterBackroom()
 	return 1;
 }
 
-void __fastcall CarCustomizeManager_UpdateHeatOnVehicle(DWORD* CarCustomizeManager, void* EDX_Unused, DWORD* TheSelectablePart, DWORD* FECareerRecord)
+void __fastcall CarCustomizeManager_UpdateHeatOnVehicle(CarCustomizeManager* _CarCustomizeManager, void* EDX_Unused, SelectablePart* TheSelectablePart, FECareerRecord* TheCareerRecord)
 {
-    DWORD* FEDatabase = *(DWORD**)_FEDatabase;
+    cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
 
     int CarType; // eax
-    CarType = FECarRecord_GetType(*(void**)_FECarRecord);
+    CarType = FECarRecord_GetType(*(FECarRecord**)_FECarRecord);
 
-    if (TheSelectablePart && FECareerRecord
-        && !*((BYTE*)TheSelectablePart + 28) // Is not performance part
-        && ((*((BYTE*)FEDatabase + 300) & 1) != 0 || *(bool*)g_bTestCareerCustomization)) // Career mode
+    if (TheSelectablePart && TheCareerRecord
+        && !TheSelectablePart->PerformancePkg // Is not performance part
+        && ((*(BYTE*)&FEDatabase->FEGameMode & 1) != 0 || *(bool*)g_bTestCareerCustomization)) // Career mode
     {
         float HeatAdjustMultiplier = CustomizeIsInBackRoom() ? 0.75f : 1.0f;
         float CustomFECoolingValue = 0.0f;
-        //FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
 
-        switch (TheSelectablePart[4]) // CarSlotID
+        switch (TheSelectablePart->CarSlotID) // CarSlotID
         {
 		case CARSLOTID_BODY:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.BodyKits;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
-            else FECareerRecord_AdjustHeatOnBodyKitApplied(FECareerRecord, HeatAdjustMultiplier);
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
+            else FECareerRecord_AdjustHeatOnBodyKitApplied(TheCareerRecord, HeatAdjustMultiplier);
             break;
 		case CARSLOTID_SPOILER:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Spoilers;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
-            else FECareerRecord_AdjustHeatOnSpoilerApplied(FECareerRecord, HeatAdjustMultiplier);
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
+            else FECareerRecord_AdjustHeatOnSpoilerApplied(TheCareerRecord, HeatAdjustMultiplier);
             break;
 		case CARSLOTID_ROOF:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.RoofScoops;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
-            else FECareerRecord_AdjustHeatOnRoofScoopApplied(FECareerRecord, HeatAdjustMultiplier);
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
+            else FECareerRecord_AdjustHeatOnRoofScoopApplied(TheCareerRecord, HeatAdjustMultiplier);
             break;
 		case CARSLOTID_HOOD:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Hoods;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
-            else FECareerRecord_AdjustHeatOnHoodApplied(FECareerRecord, HeatAdjustMultiplier);
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
+            else FECareerRecord_AdjustHeatOnHoodApplied(TheCareerRecord, HeatAdjustMultiplier);
             break;
 		case CARSLOTID_FRONT_WHEEL:
 		case CARSLOTID_REAR_WHEEL:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Rims;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
-            else FECareerRecord_AdjustHeatOnRimApplied(FECareerRecord, HeatAdjustMultiplier);
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
+            else FECareerRecord_AdjustHeatOnRimApplied(TheCareerRecord, HeatAdjustMultiplier);
             break;
 		case CARSLOTID_BASE_PAINT:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Paint;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
-            else FECareerRecord_AdjustHeatOnPaintApplied(FECareerRecord, HeatAdjustMultiplier);
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
+            else FECareerRecord_AdjustHeatOnPaintApplied(TheCareerRecord, HeatAdjustMultiplier);
             break;
 		case CARSLOTID_VINYL_LAYER0:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Vinyls;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
-            else FECareerRecord_AdjustHeatOnVinylApplied(FECareerRecord, HeatAdjustMultiplier);
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
+            else FECareerRecord_AdjustHeatOnVinylApplied(TheCareerRecord, HeatAdjustMultiplier);
             break;
 		case CARSLOTID_PAINT_RIM:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.RimPaint;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
-            else FECareerRecord_AdjustHeatOnRimPaintApplied(FECareerRecord, HeatAdjustMultiplier);
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
+            else FECareerRecord_AdjustHeatOnRimPaintApplied(TheCareerRecord, HeatAdjustMultiplier);
             break;
         case CARSLOTID_DECAL_FRONT_WINDOW_TEX0:
         case CARSLOTID_DECAL_FRONT_WINDOW_TEX1:
@@ -329,93 +330,93 @@ void __fastcall CarCustomizeManager_UpdateHeatOnVehicle(DWORD* CarCustomizeManag
         case CARSLOTID_DECAL_RIGHT_QUARTER_TEX6:
         case CARSLOTID_DECAL_RIGHT_QUARTER_TEX7:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Decals;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
-            else FECareerRecord_AdjustHeatOnDecalApplied(FECareerRecord, HeatAdjustMultiplier);
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
+            else FECareerRecord_AdjustHeatOnDecalApplied(TheCareerRecord, HeatAdjustMultiplier);
             break;
 		case CARSLOTID_WINDOW_TINT:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.WindowTint;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
-            else FECareerRecord_AdjustHeatOnWindowTintApplied(FECareerRecord, HeatAdjustMultiplier);
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
+            else FECareerRecord_AdjustHeatOnWindowTintApplied(TheCareerRecord, HeatAdjustMultiplier);
             break;
 		case CARSLOTID_INTERIOR:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Interior;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_BASE:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Roof;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_FRONT_BRAKE:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Brakes;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_LEFT_HEADLIGHT:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Headlights;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_LEFT_BRAKELIGHT:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Taillights;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_LEFT_SIDE_MIRROR:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Mirrors;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_ATTACHMENT0:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Attachment0;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_ATTACHMENT1:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Attachment1;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_ATTACHMENT2:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Attachment2;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_ATTACHMENT3:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Attachment3;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_ATTACHMENT4:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Attachment4;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_ATTACHMENT5:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Attachment5;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_ATTACHMENT6:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Attachment6;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_ATTACHMENT7:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Attachment7;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_ATTACHMENT8:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Attachment8;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_ATTACHMENT9:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Attachment9;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_DRIVER:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Driver;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_LICENSE_PLATE:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.LicensePlate;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_UL_TIRE_TEXTURE:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Tires;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
 		case CARSLOTID_UL_NEON:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.Neon;
-            if (CustomFECoolingValue != 0.0f) FECareerRecord[3] = FECareerRecord[3] * CustomFECoolingValue * HeatAdjustMultiplier;
+            if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             break;
         default:
             return;
@@ -423,7 +424,7 @@ void __fastcall CarCustomizeManager_UpdateHeatOnVehicle(DWORD* CarCustomizeManag
     }
 }
 
-bool __fastcall CarCustomizeManager_IsCategoryNew(DWORD* _CarCustomizeManager, void* EDX_Unused, int MenuID)
+bool __fastcall CarCustomizeManager_IsCategoryNew(CarCustomizeManager* _CarCustomizeManager, void* EDX_Unused, int MenuID)
 {
 	int UnlockableID = -1; // esi
 	bool result = 0; // al
@@ -592,7 +593,7 @@ bool __fastcall CarCustomizeManager_IsCategoryNew(DWORD* _CarCustomizeManager, v
 	return result;
 }
 
-bool __fastcall CarCustomizeManager_IsPartNew(DWORD* _CarCustomizeManager, void* EDX_Unused, DWORD* TheSelectablePart, int PackageLevel)
+bool __fastcall CarCustomizeManager_IsPartNew(CarCustomizeManager* _CarCustomizeManager, void* EDX_Unused, SelectablePart* TheSelectablePart, int PackageLevel)
 {
 	int UnlockableID; // esi MAPDST
 	bool result; // eax
@@ -601,43 +602,43 @@ bool __fastcall CarCustomizeManager_IsPartNew(DWORD* _CarCustomizeManager, void*
 
 	if (*(bool*)_UnlockAllThings) return 0;
 
-	if (*((BYTE*)TheSelectablePart + 28)) // Performance Part
+	if (TheSelectablePart->PerformancePkg) // Performance Part
 	{
-		UnlockableID = MapPerfPkgToUnlockable(TheSelectablePart[6]);
+		UnlockableID = MapPerfPkgToUnlockable(TheSelectablePart->PhysicsType);
 		UnlockFilter = CarCustomizeManager_GetUnlockFilter();
 		result = UnlockSystem_IsUnlockableNew(UnlockFilter, UnlockableID, PackageLevel);
 	}
 	else // Visual Part
 	{
-		UnlockableID = MapCarPartToUnlockable(TheSelectablePart[4]);
-		UpgradeLevel = TheSelectablePart[5];
+		UnlockableID = MapCarPartToUnlockable(TheSelectablePart->CarSlotID);
+		UpgradeLevel = TheSelectablePart->UpgradeLevel;
 		UnlockFilter = CarCustomizeManager_GetUnlockFilter();
 		result = UnlockSystem_IsUnlockableNew(UnlockFilter, UnlockableID, UpgradeLevel);
 	}
 	return result;
 }
 
-bool __fastcall CarCustomizeManager_IsPartLocked(DWORD* _CarCustomizeManager, void* EDX_Unused, DWORD* TheSelectablePart, int PackageLevel)
+bool __fastcall CarCustomizeManager_IsPartLocked(CarCustomizeManager* _CarCustomizeManager, void* EDX_Unused, SelectablePart* TheSelectablePart, int PackageLevel)
 {
 	int PerformancePartType; // edi
 	int UnlockFilter; // esi MAPDST
 	bool IsInBackroom; // al MAPDST
 	bool result; // eax
 	int CarSlotID; // ebx
-	DWORD* TheCarPart; // edi
+	CarPart* TheCarPart; // edi
 
 	if (*(bool*)_UnlockAllThings) return 0;
 
-	if (*((BYTE*)TheSelectablePart + 28)) // Performance Part
+	if (TheSelectablePart->PerformancePkg) // Performance Part
 	{
-		PerformancePartType = TheSelectablePart[6];
+		PerformancePartType = TheSelectablePart->PhysicsType;
 		UnlockFilter = CarCustomizeManager_GetUnlockFilter();
 		IsInBackroom = CustomizeIsInBackRoom();
 		result = UnlockSystem_IsPerfPackageUnlocked(UnlockFilter, PerformancePartType, PackageLevel, 0, IsInBackroom) == 0;
 	}
 	else // Visual Part
 	{
-		CarSlotID = TheSelectablePart[4];
+		CarSlotID = TheSelectablePart->CarSlotID;
 		switch (CarSlotID)
 		{
 		case CARSLOTID_DECAL_FRONT_WINDOW_TEX0: // Window Decals
@@ -697,7 +698,7 @@ bool __fastcall CarCustomizeManager_IsPartLocked(DWORD* _CarCustomizeManager, vo
 			result = UnlockSystem_IsUnlockableUnlocked(UnlockFilter, 48, 3, 0, IsInBackroom) == 0;
 			break;
 		default: // Anything else
-			TheCarPart = (DWORD*)TheSelectablePart[3];
+			TheCarPart = TheSelectablePart->ThePart;
 			UnlockFilter = CarCustomizeManager_GetUnlockFilter();
 			IsInBackroom = CustomizeIsInBackRoom();
 			result = UnlockSystem_IsCarPartUnlocked(UnlockFilter, CarSlotID, TheCarPart, 0, IsInBackroom) == 0;
@@ -707,14 +708,9 @@ bool __fastcall CarCustomizeManager_IsPartLocked(DWORD* _CarCustomizeManager, vo
 	return result;
 }
 
-bool __fastcall CarCustomizeManager_IsRimCategoryLocked(DWORD* _CarCustomizeManager, void* EDX_Unused, unsigned int MenuID, bool Backroom)
+bool __fastcall CarCustomizeManager_IsRimCategoryLocked(CarCustomizeManager* _CarCustomizeManager, void* EDX_Unused, unsigned int MenuID, bool Backroom)
 {
-	DWORD* TheSelectablePart = 0;
-	DWORD* NextSelectablePart = 0;
 	DWORD RimBrandHash = 0;
-	bool result = 1;
-	DWORD PartList[2];
-
 	if (*(bool*)_UnlockAllThings) return 0;
 
 	int CurrCategoryID = MenuID - MenuID::Customize_Rims_First; 
@@ -724,40 +720,31 @@ bool __fastcall CarCustomizeManager_IsRimCategoryLocked(DWORD* _CarCustomizeMana
 
 	RimBrandHash = RimBrands[CurrCategoryID].BrandNameHash;
 
-	PartList[0] = (DWORD)PartList;
-	PartList[1] = (DWORD)PartList;
-	CarCustomizeManager_GetCarPartList_Game(_CarCustomizeManager, CARSLOTID_FRONT_WHEEL, PartList, RimBrandHash);
+	bTList<SelectablePart> list;
+	CarCustomizeManager_GetCarPartList_Game(_CarCustomizeManager, CARSLOTID_FRONT_WHEEL, &list, RimBrandHash);
+	bool result = 1;
+	SelectablePart* part = list.GetHead();
 
-	if (PartList[0]) TheSelectablePart = (DWORD*)(PartList[0] - 4);
-
-	while (TheSelectablePart + 1 != PartList)
+	while (part != list.EndOfList())
 	{
-		if (CarPart_GetAppliedAttributeUParam((DWORD*)TheSelectablePart[3], 0xEBB03E66, 0) == RimBrandHash
-			&& !CarCustomizeManager_IsPartLocked(_CarCustomizeManager, EDX_Unused, TheSelectablePart, 0))
+		if (CarPart_GetAppliedAttributeUParam(part->ThePart, 0xEBB03E66, 0) == RimBrandHash
+			&& !CarCustomizeManager_IsPartLocked(_CarCustomizeManager, EDX_Unused, part, 0))
 		{
 			result = 0;
 			break;
 		}
-		NextSelectablePart = (DWORD*)TheSelectablePart[1];
-		if (NextSelectablePart) TheSelectablePart = NextSelectablePart - 1;
-		else TheSelectablePart = 0;
+		part = part->GetNext();
 	}
-	sub_7B3F30(PartList);
+	list.DeleteAllElements(); // same as the game's bTList<SelectablePart> cleanup (0x7B3F30 / ~bTList 0x7B3F00)
 
-	if (Backroom && !result) result = FEMarkerManager_GetNumMarkers((DWORD*)TheFEMarkerManager, 11, 0) <= 0;
+	if (Backroom && !result) result = FEMarkerManager_GetNumMarkers(gFEMarkerManager, 11, 0) <= 0;
 
-	bTList_SelectablePart_dtor(PartList);
 	return result;
 }
 
-bool __fastcall CarCustomizeManager_IsVinylCategoryLocked(DWORD* _CarCustomizeManager, void* EDX_Unused, unsigned int MenuID, bool Backroom)
+bool __fastcall CarCustomizeManager_IsVinylCategoryLocked(CarCustomizeManager* _CarCustomizeManager, void* EDX_Unused, unsigned int MenuID, bool Backroom)
 {
-	DWORD* TheSelectablePart = 0;
-	DWORD* NextSelectablePart = 0;
 	int VinylGroupIndex = 0;
-	bool result = 1;
-	DWORD PartList[2];
-
 	if (*(bool*)_UnlockAllThings) return 0;
 
 	int CurrCategoryID = MenuID - MenuID::Customize_Vinyls_First;
@@ -767,29 +754,25 @@ bool __fastcall CarCustomizeManager_IsVinylCategoryLocked(DWORD* _CarCustomizeMa
 
 	VinylGroupIndex = VinylGroups[CurrCategoryID].Index;
 
-	PartList[0] = (DWORD)PartList;
-	PartList[1] = (DWORD)PartList;
-	CarCustomizeManager_GetCarPartList_Game(_CarCustomizeManager, CARSLOTID_VINYL_LAYER0, PartList, VinylGroupIndex);
+	bTList<SelectablePart> list;
+	CarCustomizeManager_GetCarPartList_Game(_CarCustomizeManager, CARSLOTID_VINYL_LAYER0, &list, VinylGroupIndex);
+	bool result = 1;
+	SelectablePart* part = list.GetHead();
 
-	if (PartList[0]) TheSelectablePart = (DWORD*)(PartList[0] - 4);
-
-	while (TheSelectablePart + 1 != PartList)
+	while (part != list.EndOfList())
 	{
-		if (((*(BYTE*)TheSelectablePart[3] + 5) & 0x1F) == VinylGroupIndex
-			&& !CarCustomizeManager_IsPartLocked(_CarCustomizeManager, EDX_Unused, TheSelectablePart, 0))
+		if ((part->ThePart->GroupNumber_UpgradeLevel & 0x1F) == VinylGroupIndex
+			&& !CarCustomizeManager_IsPartLocked(_CarCustomizeManager, EDX_Unused, part, 0))
 		{
 			result = 0;
 			break;
 		}
-		NextSelectablePart = (DWORD*)TheSelectablePart[1];
-		if (NextSelectablePart) TheSelectablePart = NextSelectablePart - 1;
-		else TheSelectablePart = 0;
+		part = part->GetNext();
 	}
-	sub_7B3F30(PartList);
+	list.DeleteAllElements(); // same as the game's bTList<SelectablePart> cleanup (0x7B3F30 / ~bTList 0x7B3F00)
 
-	if (Backroom && !result) result = FEMarkerManager_GetNumMarkers((DWORD*)TheFEMarkerManager, 14, 0) <= 0;
+	if (Backroom && !result) result = FEMarkerManager_GetNumMarkers(gFEMarkerManager, 14, 0) <= 0;
 
-	bTList_SelectablePart_dtor(PartList);
 	return result;
 }
 
@@ -823,7 +806,7 @@ int CarCustomizeManager_GetNextSubMenuID(int SubMenuID, bool Backroom)
 	return NewID;
 }
 
-bool __fastcall CarCustomizeManager_IsCategoryLocked(DWORD* _CarCustomizeManager, void* EDX_Unused, int MenuID, bool Backroom)
+bool __fastcall CarCustomizeManager_IsCategoryLocked(CarCustomizeManager* _CarCustomizeManager, void* EDX_Unused, int MenuID, bool Backroom)
 {
 	int UnlockableID = -1; // esi
 	bool result = 1; // al
@@ -913,31 +896,31 @@ bool __fastcall CarCustomizeManager_IsCategoryLocked(DWORD* _CarCustomizeManager
 
 			// Performance Parts
 			case MenuID::Customize_Performance_Engine: // Engine
-				if (Backroom && !Physics_Upgrades_CanInstallJunkman(_CarCustomizeManager + 2, 4)) return 1;
+				if (Backroom && !Physics_Upgrades_CanInstallJunkman(&_CarCustomizeManager->ThePVehicle, 4)) return 1;
 				UnlockableID = 8;
 				break;
 			case MenuID::Customize_Performance_Transmission: // Transmission
-				if (Backroom && !Physics_Upgrades_CanInstallJunkman(_CarCustomizeManager + 2, 3)) return 1;
+				if (Backroom && !Physics_Upgrades_CanInstallJunkman(&_CarCustomizeManager->ThePVehicle, 3)) return 1;
 				UnlockableID = 7;
 				break;
 			case MenuID::Customize_Performance_Chassis: // Chassis
-				if (Backroom && !Physics_Upgrades_CanInstallJunkman(_CarCustomizeManager + 2, 2)) return 1;
+				if (Backroom && !Physics_Upgrades_CanInstallJunkman(&_CarCustomizeManager->ThePVehicle, 2)) return 1;
 				UnlockableID = 6;
 				break;
 			case MenuID::Customize_Performance_Nitrous: // Nitrous
-				if (Backroom && !Physics_Upgrades_CanInstallJunkman(_CarCustomizeManager + 2, 6)) return 1;
+				if (Backroom && !Physics_Upgrades_CanInstallJunkman(&_CarCustomizeManager->ThePVehicle, 6)) return 1;
 				UnlockableID = 10;
 				break;
 			case MenuID::Customize_Performance_Tires: // Tires
-				if (Backroom && !Physics_Upgrades_CanInstallJunkman(_CarCustomizeManager + 2, 0)) return 1;
+				if (Backroom && !Physics_Upgrades_CanInstallJunkman(&_CarCustomizeManager->ThePVehicle, 0)) return 1;
 				UnlockableID = 4;
 				break;
 			case MenuID::Customize_Performance_Brakes: // Brakes
-				if (Backroom && !Physics_Upgrades_CanInstallJunkman(_CarCustomizeManager + 2, 1)) return 1;
+				if (Backroom && !Physics_Upgrades_CanInstallJunkman(&_CarCustomizeManager->ThePVehicle, 1)) return 1;
 				UnlockableID = 5;
 				break;
 			case MenuID::Customize_Performance_Induction: // Induction
-				if (Backroom && !Physics_Upgrades_CanInstallJunkman(_CarCustomizeManager + 2, 5)) return 1;
+				if (Backroom && !Physics_Upgrades_CanInstallJunkman(&_CarCustomizeManager->ThePVehicle, 5)) return 1;
 				UnlockableID = 9;
 				break;
 
@@ -1023,7 +1006,7 @@ bool __fastcall CarCustomizeManager_IsCategoryLocked(DWORD* _CarCustomizeManager
 	return result;
 }
 
-DWORD __fastcall CarCustomizeManager_GetUnlockHash_CarPart(DWORD* _CarCustomizeManager, DWORD* CarPart, int MenuID, int UpgradeLevel)
+DWORD __fastcall CarCustomizeManager_GetUnlockHash_CarPart(CarCustomizeManager* _CarCustomizeManager, CarPart* CarPart, int MenuID, int UpgradeLevel)
 {
 	bool UAT = *(bool*)_UnlockAllThings;
 	DWORD UnlockHash = 0x9BB9CCC3; // ERROR_DEFAULT_STRING
@@ -1190,152 +1173,120 @@ DWORD __fastcall CarCustomizeManager_GetUnlockHash_CarPart(DWORD* _CarCustomizeM
 	return 0x9BB9CCC3;
 }
 
-int __fastcall CarPart_GetModelNameHash(DWORD* CarPart, int edx_unused, int a5, int LOD); // shut up compiler
+int __fastcall CarPart_GetModelNameHash(CarPart* carPart, int edx_unused, int a5, int LOD); // shut up compiler
 
-void __fastcall CarCustomizeManager_GetCarPartList(DWORD *CarCustomizeManager, void *EDX_Unused, int car_slot, DWORD* the_list,	unsigned int param)
+// Adds one part to the list, as CarCustomizeManager::GetCarPartList (0x7AF4F0) does
+void CarCustomizeManager_GetCarPartList_AddPart(CarCustomizeManager* _CarCustomizeManager, void* EDX_Unused, cFrontendDatabase* FEDatabase, CarPart* part, int car_slot, int UnlockableID, bTList<SelectablePart>* the_list)
 {
-	DWORD* FEDatabase = *(DWORD**)_FEDatabase;
+	int UpgradeLevel;
+
+	if (UnlockableID == 44 || UnlockableID == 46 || UnlockableID == 48) // Unlockables with a fixed level
+	{
+		switch (UnlockableID)
+		{
+		case 44:
+			UpgradeLevel = 1;
+			break;
+		case 46:
+			UpgradeLevel = 2;
+			break;
+		case 48:
+		default:
+			UpgradeLevel = 3;
+			break;
+		}
+
+		if (CustomizeIsInBackRoom() && !UnlockSystem_IsUnlockableUnlocked(2, UnlockableID, UpgradeLevel, 0, 1)) return;
+	}
+	else
+	{
+		if (CustomizeIsInBackRoom())
+		{
+			if (!UnlockSystem_IsCarPartUnlocked(2, car_slot, part, 0, 1)) return;
+		}
+		else if ((FEDatabase->CurrentUserProfiles[0]->TheCareerSettings.SpecialFlags & 0x4000) == 0
+			&& (part->GroupNumber_UpgradeLevel & 0xE0) == 0xE0) return;
+
+		UpgradeLevel = part->GroupNumber_UpgradeLevel >> 5; // The unlock string is picked by this level
+	}
+
+	SelectablePart* TheSelectablePart = (SelectablePart*)j_malloc(sizeof(SelectablePart));
+	if (!TheSelectablePart) return;
+
+	*(DWORD*)TheSelectablePart = SelectablePart_vtable; // vptr
+	TheSelectablePart->ThePart = part;
+	TheSelectablePart->CarSlotID = car_slot;
+	TheSelectablePart->UpgradeLevel = UpgradeLevel;
+	TheSelectablePart->PhysicsType = PUT_MAX;
+	TheSelectablePart->PerformancePkg = 0;
+	TheSelectablePart->PartState = CPS_AVAILABLE;
+	TheSelectablePart->Price = 0;
+	TheSelectablePart->JunkmanPart = 0;
+
+	int PartFlags = 1;
+
+	if (CarCustomizeManager_IsPartLocked(_CarCustomizeManager, EDX_Unused, TheSelectablePart, 0)) PartFlags = 2;
+	else if (CarCustomizeManager_IsPartNew(_CarCustomizeManager, EDX_Unused, TheSelectablePart, 0)) PartFlags = 3;
+
+	// The game also handles performance parts here, but they never come through this list (PerformancePkg is always 0)
+	FECustomizationRecord* CustRec = FEPlayerCarDB_GetCustomizationRecordByHandle(FEDatabase->CurrentUserProfiles[0]->GetPlayersCarStable(), _CarCustomizeManager->TuningCar->Customization);
+	CarPart* InstalledPart = (CarPart*)FECustomizationRecord_GetInstalledPart(CustRec, FECarRecord_GetType(_CarCustomizeManager->TuningCar), car_slot);
+
+	if (InstalledPart == TheSelectablePart->ThePart) PartFlags |= CPS_INSTALLED;
+	else if (CarCustomizeManager_IsPartInCart(_CarCustomizeManager, TheSelectablePart)) PartFlags |= CPS_IN_CART;
+
+	TheSelectablePart->PartState = (eCustomizePartState)PartFlags;
+	TheSelectablePart->Price = CarCustomizeManager_GetPartPrice(_CarCustomizeManager, EDX_Unused, TheSelectablePart);
+
+	the_list->AddTail(TheSelectablePart);
+}
+
+void __fastcall CarCustomizeManager_GetCarPartList(CarCustomizeManager* _CarCustomizeManager, void *EDX_Unused, int car_slot, bTList<SelectablePart>* the_list, unsigned int param)
+{
+	cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
 	
 	int car_type = -1;
-	if (*(void**)_FECarRecord) car_type = FECarRecord_GetType(*(void**)_FECarRecord);
+	if (*(FECarRecord**)_FECarRecord) car_type = FECarRecord_GetType(*(FECarRecord**)_FECarRecord);
 
-	DWORD* part = (DWORD*)CarPartDatabase_NewGetCarPart((DWORD*)_CarPartDB, car_type, car_slot, 0, 0, -1);
+	CarPart* part = (CarPart*)CarPartDatabase_NewGetCarPart(gCarPartDB, car_type, car_slot, 0, 0, -1);
 	int UnlockableID = MapCarPartToUnlockable(car_slot);
-	int UpgradeLevel = 0;
 
 	DWORD* off_905E9C = *(DWORD**)0x905E9C;
 
-	bool has_solid = 0;
-	bool has_texture_entry = 0;
-
-	DWORD* TheSelectablePart = 0;
-	int PartFlags = 0;
-	int part_slot = 0;
-	DWORD* CustRec;
-	int CarType = -1;
-	DWORD* InstalledPart;
-	bool IsPartInstalled;
-	DWORD* PartListPrev;
-
-	DWORD VinylLayerHash;
-	bool IsCEOnly = 0;
-	DWORD ModelNameHash;
-	DWORD BrandName;
-
 	while (((DWORD)part & off_905E9C[3]) != 0)
 	{
+		bool AddThisPart;
+
 		switch (car_slot)
 		{
 		case CARSLOTID_BODY:
-			ModelNameHash = CarPart_GetModelNameHash(part, (int)EDX_Unused, 0, 1); // Check if LOD B model exists
-			if (ModelNameHash && eStreamPackLoader_GetStreamingEntry((DWORD*)_StreamingSolidPackLoader, ModelNameHash))
-				has_solid = 1;
-			else
-				has_solid = 0;
-
-			if (has_solid)
-			{
-			SetUpgradeLevel:
-				switch (UnlockableID)
-				{
-				case 44:
-					UpgradeLevel = 1;
-					break;
-				case 46:
-					UpgradeLevel = 2;
-					break;
-				case 48:
-					UpgradeLevel = 3;
-					break;
-				}
-				if (CustomizeIsInBackRoom() && !UnlockSystem_IsUnlockableUnlocked(2, UnlockableID, UpgradeLevel, 0, 1))
-					goto SkipThisPart;
-				
-				TheSelectablePart = (DWORD*)j_malloc(0x2C);
-				if (!TheSelectablePart) goto SkipThisPart;
-
-				TheSelectablePart[5] = UpgradeLevel;
-			CreatePartEntry:
-				TheSelectablePart[0] = SelectablePart_vtable;
-				TheSelectablePart[3] = (DWORD)part;
-				TheSelectablePart[4] = car_slot;
-				TheSelectablePart[6] = 7;
-				((BYTE*)TheSelectablePart)[28] = 0;
-				TheSelectablePart[8] = 1;
-				TheSelectablePart[9] = 0;
-				((BYTE*)TheSelectablePart)[40] = 0;
-			}
-
-			else
-			{
-				if (CustomizeIsInBackRoom())
-				{
-					if (!UnlockSystem_IsCarPartUnlocked(2, car_slot, part, 0, 1))
-						goto SkipThisPart;
-				}
-				else if ((*(DWORD*)(FEDatabase[4] + 0xAC / 4) & 0x4000) == 0
-					&& (((BYTE*)part)[5] & 0xE0) == 0xE0) goto SkipThisPart;
-
-				TheSelectablePart = (DWORD*)j_malloc(0x2C);
-				if (!TheSelectablePart) goto SkipThisPart;
-
-				TheSelectablePart[5] = ((BYTE*)part)[5] >> 5;
-				goto CreatePartEntry;
-			}
-
-			PartFlags = 1;
-
-			if (CarCustomizeManager_IsPartLocked(CarCustomizeManager, EDX_Unused, TheSelectablePart, 0)) PartFlags = 2;
-			else if (CarCustomizeManager_IsPartNew(CarCustomizeManager, EDX_Unused, TheSelectablePart, 0)) PartFlags = 3;
-			
-			// Skipped section about performance parts as they are handled elsewhere
-			
-			part_slot = TheSelectablePart[4];
-			CustRec = FEPlayerCarDB_GetCustomizationRecordByHandle((DWORD*)(FEDatabase[4] + 0x414 / 4), *(BYTE*)(*((DWORD*)CarCustomizeManager + 1) + 16));
-			CarType = FECarRecord_GetType((DWORD*)CarCustomizeManager[1]);
-			InstalledPart = FECustomizationRecord_GetInstalledPart(CustRec, CarType, part_slot);
-
-			IsPartInstalled = (DWORD)InstalledPart == TheSelectablePart[3];
-
-			if (IsPartInstalled) PartFlags |= 0x10;
-			else if (CarCustomizeManager_IsPartInCart(CarCustomizeManager, TheSelectablePart)) PartFlags |= 0x20;
-
-			TheSelectablePart[8] = PartFlags;
-			TheSelectablePart[9] = CarCustomizeManager_GetPartPrice(CarCustomizeManager, EDX_Unused, TheSelectablePart);
-
-			PartListPrev = (DWORD*)the_list[1];
-			PartListPrev[0] = (DWORD)(TheSelectablePart + 1);
-			the_list[1] = (DWORD)(TheSelectablePart + 1);
-			TheSelectablePart[2] = (DWORD)PartListPrev;
-			TheSelectablePart[1] = (DWORD)the_list;
-
-		SkipThisPart:
-			part = (DWORD*)CarPartDatabase_NewGetCarPart((DWORD*)_CarPartDB, car_type, car_slot, 0, (DWORD)part, -1);
-
+		{
+			// Only list body kits that have a LOD B model
+			DWORD ModelNameHash = CarPart_GetModelNameHash(part, (int)EDX_Unused, 0, 1);
+			AddThisPart = ModelNameHash && eStreamPackLoader_GetStreamingEntry((DWORD*)_StreamingSolidPackLoader, ModelNameHash);
 			break;
+		}
 
 		case CARSLOTID_FRONT_WHEEL:
-		//case CARSLOTID_REAR_WHEEL:
-			if (!param || CarPart_GetAppliedAttributeUParam(part, CT_bStringHash("BRAND_NAME"), 0) == param)
-				goto SetUpgradeLevel;
-			
-			goto SkipThisPart;
+			AddThisPart = !param || CarPart_GetAppliedAttributeUParam(part, CT_bStringHash("BRAND_NAME"), 0) == param;
 			break;
 
 		case CARSLOTID_VINYL_LAYER0:
-			VinylLayerHash = GetVinylLayerHash_CarPart(part, car_type, 1);
-			has_texture_entry = eStreamPackLoader_GetStreamingEntry((DWORD*)_StreamingTexturePackLoader,VinylLayerHash) != 0;
-
-			BrandName = CarPart_GetAppliedAttributeUParam(part, CT_bStringHash("BRAND_NAME"), 0);
-			IsCEOnly = BrandName == CT_bStringHash("CEO");
-			if (has_texture_entry && (((BYTE*)part)[5] & 0x1F) == param && (!IsCEOnly || *(bool*)_IsCollectorsEdition))
-				goto SetUpgradeLevel;
-
-			goto SkipThisPart;
+		{
+			DWORD VinylLayerHash = GetVinylLayerHash_CarPart(part, car_type, 1);
+			bool has_texture_entry = eStreamPackLoader_GetStreamingEntry((DWORD*)_StreamingTexturePackLoader, VinylLayerHash) != 0;
+			bool IsCEOnly = CarPart_GetAppliedAttributeUParam(part, CT_bStringHash("BRAND_NAME"), 0) == CT_bStringHash("CEO");
+			AddThisPart = has_texture_entry && (part->GroupNumber_UpgradeLevel & 0x1F) == param && (!IsCEOnly || *(bool*)_IsCollectorsEdition);
 			break;
+		}
 
 		default:
-			goto SetUpgradeLevel;
+			AddThisPart = true;
+			break;
 		}
+
+		if (AddThisPart) CarCustomizeManager_GetCarPartList_AddPart(_CarCustomizeManager, EDX_Unused, FEDatabase, part, car_slot, UnlockableID, the_list);
+
+		part = (CarPart*)CarPartDatabase_NewGetCarPart(gCarPartDB, car_type, car_slot, 0, part, -1);
 	}
 }

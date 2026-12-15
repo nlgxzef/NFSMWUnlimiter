@@ -5,55 +5,13 @@
 #include "GlobalVariables.h"
 
 #include "CarPart.h"
-
-struct CarPartIndex
-{
-	CarPart* Part;
-	int NumParts;
-};
-
-struct CarPartPack
-{
-	int Padding_1605[2];
-	unsigned int Version;
-	const char* StringTable;
-	unsigned int StringTableSize;
-	/*CarPartAttributeTable*/ DWORD* AttributeTableTable;
-	unsigned int NumAttributeTables;
-	/*CarPartAttribute*/ DWORD* AttributesTable;
-	unsigned int NumAttributes;
-	unsigned int* TypeNameTable;
-	unsigned int NumTypeNames;
-	/*CarPartModelTable*/ DWORD* ModelTable;
-	unsigned int NumModelTables;
-	CarPart* PartsTable;
-	unsigned int NumParts;
-};
-
-struct CarPartDatabase
-{
-	bTList<CarPartPack> CarPartPackList;
-	int NumPacks;
-	int NumParts;
-	int NumBytes;
-	CarPartIndex PaintPart_Gloss[3];
-	CarPartIndex PaintPart_Metallic[3];
-	CarPartIndex PaintPart_Pearl[3];
-	CarPartIndex PaintPart_Vinyl[3];
-	CarPartIndex PaintPart_Rims[3];
-	CarPartIndex PaintPart_Caliper[3];
-	CarPartIndex VinylPart_All[3];
-	CarPartIndex VinylPart_Body[3];
-	CarPartIndex VinylPart_Hood[3];
-	CarPartIndex VinylPart_Side[3];
-	CarPartIndex VinylPart_Manufacturer[3];
-};
+#include "CarPartDatabaseStruct.h"
 
 CarPartDatabase* DBCarPart;
 
-DWORD* __fastcall CarPartDatabase_NewGetCarPart_Hook(DWORD* CarPartDB, void* EDX_Unused, int car_type, int car_slot_id, DWORD car_part_namehash, DWORD *prev_part, int upg_level)
+CarPart* __fastcall CarPartDatabase_NewGetCarPart_Hook(CarPartDatabase* CarPartDB, void* EDX_Unused, int car_type, int car_slot_id, DWORD car_part_namehash, CarPart* prev_part, int upg_level)
 {
-	DWORD* TheCarPart;
+	CarPart* TheCarPart;
 
 	switch (car_slot_id)
 	{
@@ -68,12 +26,12 @@ DWORD* __fastcall CarPartDatabase_NewGetCarPart_Hook(DWORD* CarPartDB, void* EDX
 	case CARSLOTID_HUD_NEEDLE_COLOUR:
 		for (int i = 0; i < 4; i++)
 		{
-			TheCarPart = (DWORD*)CarPartDatabase_NewGetCarPart(CarPartDB, car_type, PaintCarSlotIDsToLookFor[i], car_part_namehash, (int)prev_part, upg_level);
+			TheCarPart = CarPartDatabase_NewGetCarPart(CarPartDB, car_type, PaintCarSlotIDsToLookFor[i], car_part_namehash, prev_part, upg_level);
 			if (TheCarPart) break;
 		}
 		break;
 	default:
-		TheCarPart = (DWORD*)CarPartDatabase_NewGetCarPart(CarPartDB, car_type, car_slot_id, car_part_namehash, (int)prev_part, upg_level);
+		TheCarPart = CarPartDatabase_NewGetCarPart(CarPartDB, car_type, car_slot_id, car_part_namehash, prev_part, upg_level);
 		break;
 	}
 

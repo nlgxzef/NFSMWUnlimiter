@@ -41,11 +41,11 @@ char CustomizeMain_SetScreenNames()
 }
 
 // 0x7B1226
-void __declspec(naked) MyCarsBackroomWidgetCodeCave()
+void __declspec(naked) CustomizeMain_RefreshHeader_MyCarsBackroomWidgetCodeCave()
 {
 	_asm
 	{
-		cmp byte ptr ds : [eax+0x12C],0x20 // In My cars
+		cmp byte ptr ds : [eax]cFrontendDatabase.FEGameMode,0x20 // In My cars (eax = FEDatabase)
 		jne originalcode
 		call CustomizeIsInBackRoom
 		test al, al
@@ -63,7 +63,7 @@ void __declspec(naked) MyCarsBackroomWidgetCodeCave()
 }
 
 // 0x7BFE2F
-void __declspec(naked) MyCarsBackroomEscCodeCave()
+void __declspec(naked) CustomizeMain_NotificationMessage_MyCarsBackroomEscCodeCave()
 {
 	_asm
 	{
@@ -90,7 +90,7 @@ void __declspec(naked) MyCarsBackroomEscCodeCave()
 }
 
 // 0x7BFCC2
-void __declspec(naked) MyCarsBackroomRoomChangeCodeCave()
+void __declspec(naked) CustomizeMain_SwitchRooms_MyCarsBackroomRoomChangeCodeCave()
 {
 	_asm
 	{
@@ -114,7 +114,7 @@ void __declspec(naked) MyCarsBackroomRoomChangeCodeCave()
 }
 
 // 0x7A60F0
-void __declspec(naked) MyCarsBackroomRoomChangeCodeCave2()
+void __declspec(naked) CustomizeShoppingCart_ExitShoppingCart_MyCarsBackroomRoomChangeCodeCave()
 {
 	_asm
 	{
@@ -137,25 +137,25 @@ void __declspec(naked) MyCarsBackroomRoomChangeCodeCave2()
 	}
 }
 
-void __fastcall CustomizeMain_BuildOptionsList(DWORD* CustomizeMain, void* EDX_Unused)
+void __fastcall CustomizeMain_BuildOptionsList(CustomizeMain* _CustomizeMain, void* EDX_Unused)
 {
 	// Fix camera angle variable
-	DWORD* TheGarageMainScreen = GarageMainScreen_GetInstance();
-	if (TheGarageMainScreen) TheGarageMainScreen[34] = 0;
+	GarageMainScreen* TheGarageMainScreen = (GarageMainScreen*)GarageMainScreen_GetInstance();
+	if (TheGarageMainScreen) TheGarageMainScreen->mCustomizationCategory = 0;
 	
 	// Get CarType Info
-	void* FECarRecord = *(void**)_FECarRecord;
-	int CarTypeID = FECarRecord_GetType(FECarRecord);
+	FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+	int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 	sprintf(CarTypeName, GetCarTypeName(CarTypeID));
 
 	if (IsMenuEmpty_CustomizeMain(CarTypeID)) // Throw an error and add a dummy option if the menu is empty
 	{
-		CustomizeCategoryScreen_AddCustomOption(CustomizeMain, (char const*)CustomizeMain[4],
+		CustomizeCategoryScreen_AddCustomOption(_CustomizeMain, _CustomizeMain->PackageFilename,
 			CT_bStringHash("BROWSER_NOT_APPLICABLE"),
 			CT_bStringHash("NOT_APPLICABLE"),
 			0);
 
-		DialogInterface_ShowOk((char const*)CustomizeMain[4], "", 1, CT_bStringHash("CUSTOMIZE_NO_OPTIONS"));
+		DialogInterface_ShowOk(_CustomizeMain->PackageFilename, "", 1, CT_bStringHash("CUSTOMIZE_NO_OPTIONS"));
 	}
 		
 
@@ -164,19 +164,19 @@ void __fastcall CustomizeMain_BuildOptionsList(DWORD* CustomizeMain, void* EDX_U
 		if (!HPCCompatibility)
 		{
 			if (CarConfigs[CarTypeID].Category.Parts && !IsMenuEmpty_PartsBackroom(CarTypeID))
-			CustomizeCategoryScreen_AddCustomOption(CustomizeMain, *(char**)g_pCustomizeSubPkg,
+			CustomizeCategoryScreen_AddCustomOption(_CustomizeMain, *(char**)g_pCustomizeSubPkg,
 				CarConfigs[CarTypeID].Icons.BackroomParts,
 				CarConfigs[CarTypeID].Names.Parts,
 				MenuID::CustomizeCategory_Parts); // Body Backroom
 
 			if (CarConfigs[CarTypeID].Category.Performance && !IsMenuEmpty_Performance(CarTypeID))
-			CustomizeCategoryScreen_AddCustomOption(CustomizeMain, *(char**)g_pCustomizeSubPkg,
+			CustomizeCategoryScreen_AddCustomOption(_CustomizeMain, *(char**)g_pCustomizeSubPkg,
 				CarConfigs[CarTypeID].Icons.BackroomPerformance,
 				CarConfigs[CarTypeID].Names.Performance,
 				MenuID::CustomizeCategory_Performance); // Performance Backroom
 		}
 		if (CarConfigs[CarTypeID].Category.Visual && !IsMenuEmpty_VisualBackroom(CarTypeID))
-		CustomizeCategoryScreen_AddCustomOption(CustomizeMain, *(char**)g_pCustomizeSubPkg,
+		CustomizeCategoryScreen_AddCustomOption(_CustomizeMain, *(char**)g_pCustomizeSubPkg,
 			CarConfigs[CarTypeID].Icons.BackroomVisual,
 			CarConfigs[CarTypeID].Names.Visual,
 			MenuID::CustomizeCategory_Visual); // Visuals Backroom
@@ -186,29 +186,29 @@ void __fastcall CustomizeMain_BuildOptionsList(DWORD* CustomizeMain, void* EDX_U
 		if (!HPCCompatibility)
 		{
 			if (CarConfigs[CarTypeID].Category.Parts && !IsMenuEmpty_Parts(CarTypeID))
-			CustomizeCategoryScreen_AddCustomOption(CustomizeMain, *(char**)g_pCustomizeSubPkg,
+			CustomizeCategoryScreen_AddCustomOption(_CustomizeMain, *(char**)g_pCustomizeSubPkg,
 				CarConfigs[CarTypeID].Icons.Parts,
 				CarConfigs[CarTypeID].Names.Parts,
 				MenuID::CustomizeCategory_Parts); // Body
 
 			if (CarConfigs[CarTypeID].Category.Performance && !IsMenuEmpty_Performance(CarTypeID))
-			CustomizeMain[106] = CustomizeCategoryScreen_AddCustomOption(CustomizeMain, *(char**)g_pCustomizeSubPkg,
+			_CustomizeMain->iPerfIndex = CustomizeCategoryScreen_AddCustomOption(_CustomizeMain, *(char**)g_pCustomizeSubPkg,
 				CarConfigs[CarTypeID].Icons.Performance,
 				CarConfigs[CarTypeID].Names.Performance,
 				MenuID::CustomizeCategory_Performance); // Performance
 		}
 		if (CarConfigs[CarTypeID].Category.Visual && !IsMenuEmpty_Visual(CarTypeID))
-		CustomizeCategoryScreen_AddCustomOption(CustomizeMain, *(char**)g_pCustomizeSubPkg,
+		CustomizeCategoryScreen_AddCustomOption(_CustomizeMain, *(char**)g_pCustomizeSubPkg,
 			CarConfigs[CarTypeID].Icons.Visual,
 			CarConfigs[CarTypeID].Names.Visual,
 			MenuID::CustomizeCategory_Visual); // Visuals
 	}
 }
 
-void __fastcall CustomizeMain_SwitchRooms(DWORD* _CustomizeMain, void* EDX_Unused)
+void __fastcall CustomizeMain_SwitchRooms(CustomizeMain* _CustomizeMain, void* EDX_Unused)
 {
 	bool InBackroom; // bl
-	DWORD* TheIconScroller; // esi
+	IconScroller* TheIconScroller; // esi
 	int CurrIndex; // ebp
 	DWORD* TheFEManager; // eax
 	int GarageType; // [esp-4h] [ebp-18h]
@@ -216,45 +216,45 @@ void __fastcall CustomizeMain_SwitchRooms(DWORD* _CustomizeMain, void* EDX_Unuse
 	InBackroom = CustomizeIsInBackRoom() == 0;
 	CustomizeSetInBackRoom(InBackroom);
 	CustomizeMain_SetTitle(_CustomizeMain, InBackroom);
-	TheIconScroller = _CustomizeMain + 11;
+	TheIconScroller = &_CustomizeMain->Options;
 	
-	CurrIndex = _CustomizeMain[14] ? (*(int(__thiscall**)(DWORD*, DWORD))(*TheIconScroller + 36))(_CustomizeMain + 11, _CustomizeMain[14]) : 0; // IconScroller::GetOptionIndex
+	CurrIndex = _CustomizeMain->Options.pCurrentNode ? (*(int(__thiscall**)(DWORD*, DWORD))((BYTE*)TheIconScroller->vtable + 36))((DWORD*)&_CustomizeMain->Options, (DWORD)_CustomizeMain->Options.pCurrentNode) : 0; // IconScroller::GetOptionIndex
 	
-	cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, InBackroom ? 0xA1CAFF8D : 0x5C01C5, (const char*)_CustomizeMain[4], 0);
+	cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, InBackroom ? 0xA1CAFF8D : 0x5C01C5, _CustomizeMain->PackageFilename, 0);
 
 	if (InBackroom) GarageType = 4;
 	else
 	{
-		cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, 0x5C01C5, (const char*)_CustomizeMain[4], 0);
+		cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, 0x5C01C5, _CustomizeMain->PackageFilename, 0);
 		GarageType = CarCustomizeManager_IsCareerMode_CheckTCC() ? 3 : 1;
 	}
 
 	TheFEManager = FEManager_Get();
 	FEManager_SetGarageType(TheFEManager, GarageType);
 	CustomizeMain_SetScreenNames();
-	(*(void(__thiscall**)(DWORD*))(*TheIconScroller + 12))(_CustomizeMain + 11); // IconScroller::RemoveAll
-	(*(void(__thiscall**)(DWORD*))(*TheIconScroller + 60))(_CustomizeMain + 11); // IconScroller::AddInitialBookEnds
+	(*(void(__thiscall**)(DWORD*))((BYTE*)TheIconScroller->vtable + 12))((DWORD*)&_CustomizeMain->Options); // IconScroller::RemoveAll
+	(*(void(__thiscall**)(DWORD*))((BYTE*)TheIconScroller->vtable + 60))((DWORD*)&_CustomizeMain->Options); // IconScroller::AddInitialBookEnds
 	CustomizeMain_BuildOptionsList(_CustomizeMain, EDX_Unused);
-	if (*((BYTE*)_CustomizeMain + 297))
+	if (_CustomizeMain->bFadeInIconsImmediately)
 	{
-		*((BYTE*)_CustomizeMain + 284) = 0;
-		*((BYTE*)_CustomizeMain + 281) = 1;
-		*((BYTE*)_CustomizeMain + 282) = 0;
-		_CustomizeMain[68] = 0;
+		_CustomizeMain->Options.bDelayUpdate = 0;
+		_CustomizeMain->Options.bFadingIn = 1;
+		_CustomizeMain->Options.bFadingOut = 0;
+		_CustomizeMain->Options.fCurFadeTime = 0.0f;
 	}
-	(*(void(__thiscall**)(DWORD*, int))(*TheIconScroller + 64))(_CustomizeMain + 11, CurrIndex); // IconScroller::SetInitialPos
-	(*(void(__thiscall**)(DWORD*))(*_CustomizeMain + 12))(_CustomizeMain); // CustomizeMain::RefreshHeader
+	(*(void(__thiscall**)(DWORD*, int))((BYTE*)TheIconScroller->vtable + 64))((DWORD*)&_CustomizeMain->Options, CurrIndex); // IconScroller::SetInitialPos
+	(*(void(__thiscall**)(DWORD*))((BYTE*)_CustomizeMain->vtable + 12))((DWORD*)_CustomizeMain); // CustomizeMain::RefreshHeader
 }
 
-void __fastcall CustomizeMain_NotificationMessage(DWORD* _CustomizeMain, void* EDX_Unused, DWORD Message, DWORD* FEObject, DWORD param1, DWORD param2)
+void __fastcall CustomizeMain_NotificationMessage(CustomizeMain* _CustomizeMain, void* EDX_Unused, DWORD Message, FEObject* FEObject, DWORD param1, DWORD param2)
 {
 	int NumMarkers; // eax
 	int JoyPort; // al
 
-	DWORD* GarageMainScreen = FEngFindScreen("GarageMain.fng");
-	DWORD* FEDatabase = *(DWORD**)_FEDatabase;
+	GarageMainScreen* TheGarageMainScreen = (GarageMainScreen*)FEngFindScreen("GarageMain.fng");
+	cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
 	bool IsInCareerMode = CarCustomizeManager_IsCareerMode_CheckTCC();
-	BYTE* MemoryCard_s_pThis = *(BYTE**)_MemoryCard_s_pThis;
+	MemoryCard* MemoryCard_s_pThis = *(MemoryCard**)_MemoryCard_s_pThis;
 
 	if (!CustomizeIsInBackRoom() || Message != 0x911AB364) CustomizeCategoryScreen_NotificationMessage(_CustomizeMain, Message, FEObject, param1, param2);
 
@@ -267,50 +267,50 @@ void __fastcall CustomizeMain_NotificationMessage(DWORD* _CustomizeMain, void* E
 		}
 		else
 		{
-			cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, 0x6D5D86A1, (const char*)_CustomizeMain[4], 0);
+			cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, 0x6D5D86A1, _CustomizeMain->PackageFilename, 0);
 			if (IsInCareerMode) // Is Career Mode
 			{
-				if (GarageMainScreen) *(DWORD*)(GarageMainScreen + 34) = -1;
+				if (TheGarageMainScreen) TheGarageMainScreen->mCustomizationCategory = -1;
 				JoyPort = FEngMapJoyParamToJoyport(param1);
 				cFrontendDatabase_SetPlayersJoystickPort(FEDatabase, 0, JoyPort);
 				if (!cFrontendDatabase_IsCarStableDirty(FEDatabase))
-					*((BYTE*)MemoryCard_s_pThis + 43) = 1;
+					MemoryCard_s_pThis->m_bCancelNextAutoSave = 1;
 				*(int*)_CarViewer_haveLoadedOnce = 0;
 				RaceStarter_StartCareerFreeRoam();
 			}
-			CarCustomizeManager_RelinquishControl((DWORD*)_gCarCustomizeManager);
+			CarCustomizeManager_RelinquishControl(gCarCustomizeManager);
 		}
 		break;
 
 	case 0x1265ECE9:
-		GarageMainScreen_UpdateCurrentCameraView(GarageMainScreen, 0);
-		cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, CustomizeIsInBackRoom() ? 0xA1CAFF8D : 0x5C01C5, (const char*)_CustomizeMain[4], 0);
+		GarageMainScreen_UpdateCurrentCameraView(TheGarageMainScreen, 0);
+		cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, CustomizeIsInBackRoom() ? 0xA1CAFF8D : 0x5C01C5, _CustomizeMain->PackageFilename, 0);
 		break;
 
 	case 0x34DC1BEC: // OK to MISSING_PARTS_MARKER dialog
 		if (CarCustomizeManager_CanEnterBackroom())
 		{
-			NumMarkers = FEMarkerManager_GetNumCustomizeMarkers((DWORD*)TheFEMarkerManager);
-			if (NumMarkers > _CustomizeMain[107]) CustomizeMain_SwitchRooms(_CustomizeMain, EDX_Unused);
-			_CustomizeMain[107] = 0;
+			NumMarkers = FEMarkerManager_GetNumCustomizeMarkers(gFEMarkerManager);
+			if (NumMarkers > (unsigned int)_CustomizeMain->invalidMarkers) /* unsigned compare as in the original DWORD access */ CustomizeMain_SwitchRooms(_CustomizeMain, EDX_Unused);
+			_CustomizeMain->invalidMarkers = 0;
 		}
 		break;
 
 	case 0xC519BFC4: // PAD_BUTTON5
 		if (CarCustomizeManager_CanEnterBackroom())
 		{
-			_CustomizeMain[107] = 0;
-			if (FEMarkerManager_IsMarkerAvailable((DWORD*)TheFEMarkerManager, 4, 0) && !CarCustomizeManager_CanInstallJunkman((DWORD*)_gCarCustomizeManager, 5))
+			_CustomizeMain->invalidMarkers = 0;
+			if (FEMarkerManager_IsMarkerAvailable(gFEMarkerManager, 4, 0) && !CarCustomizeManager_CanInstallJunkman(gCarCustomizeManager, 5))
 			{
-				++_CustomizeMain[107];
+				++_CustomizeMain->invalidMarkers;
 			}
-			if (FEMarkerManager_IsMarkerAvailable((DWORD*)TheFEMarkerManager, 3, 0) && !CarCustomizeManager_CanInstallJunkman((DWORD*)_gCarCustomizeManager, 6))
+			if (FEMarkerManager_IsMarkerAvailable(gFEMarkerManager, 3, 0) && !CarCustomizeManager_CanInstallJunkman(gCarCustomizeManager, 6))
 			{
-				++_CustomizeMain[107];
+				++_CustomizeMain->invalidMarkers;
 			}
-			if (_CustomizeMain[107] > 0)
+			if ((unsigned int)_CustomizeMain->invalidMarkers > 0)
 			{
-				DialogInterface_ShowOneButton((const char*)_CustomizeMain[4], "", 2, 0x417B2601, 0x34DC1BEC, 0x3B3E83); // COMMON_OK, 0x34DC1BEC (OK message??), MISSING_PARTS_MARKER
+				DialogInterface_ShowOneButton(_CustomizeMain->PackageFilename, "", 2, 0x417B2601, 0x34DC1BEC, 0x3B3E83); // COMMON_OK, 0x34DC1BEC (OK message??), MISSING_PARTS_MARKER
 				return;
 			}
 			CustomizeMain_SwitchRooms(_CustomizeMain, EDX_Unused);
@@ -319,15 +319,15 @@ void __fastcall CustomizeMain_NotificationMessage(DWORD* _CustomizeMain, void* E
 	}
 }
 
-void __fastcall CustomizeMain_RefreshHeader(DWORD* _CustomizeMain, void* EDX_Unused)
+void __fastcall CustomizeMain_RefreshHeader(CustomizeMain* _CustomizeMain, void* EDX_Unused)
 {
 	CustomizeCategoryScreen_RefreshHeader(_CustomizeMain);
 
-	DWORD* BackroomGroup = (DWORD*)FEngFindObject((const char*)_CustomizeMain[4], 0xDC6EE739); // BACKROOM_GROUP
+	FEObject* BackroomGroup = FEngFindObject(_CustomizeMain->PackageFilename, 0xDC6EE739); // BACKROOM_GROUP
 
 	if (CarCustomizeManager_CanEnterBackroom()) FEngSetVisible(BackroomGroup);
 	else FEngSetInvisible(BackroomGroup);
 	
-	DWORD* v4 = (DWORD*)_CustomizeMain[14];
-	if (v4) CarCustomizeManager_IsCategoryNew((DWORD*)_gCarCustomizeManager, EDX_Unused, (WORD)v4[20]);
+	CustomizeMainOption* v4 = (CustomizeMainOption*)_CustomizeMain->Options.pCurrentNode;
+	if (v4) CarCustomizeManager_IsCategoryNew(gCarCustomizeManager, EDX_Unused, (WORD)v4->Category);
 }

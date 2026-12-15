@@ -4,13 +4,13 @@
 #include "CarCustomizeManager.h"
 #include "FEShoppingCartItem.h"
 
-DWORD __fastcall CustomizePerformance_GetPerfPkgDesc(DWORD* _CustomizePerformance, void* EDX_Unused, int PerformancePartType, int UpgradePackage, int UpgradePart, bool IsTurbo)
+DWORD __fastcall CustomizePerformance_GetPerfPkgDesc(CustomizePerformance* _CustomizePerformance, void* EDX_Unused, int PerformancePartType, int UpgradePackage, int UpgradePart, bool IsTurbo)
 {
     unsigned int result = 0; // eax
 
     // Get CarType Info
-    void* FECarRecord = *(void**)_FECarRecord;
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
     if (UpgradePackage)
     {
@@ -253,7 +253,7 @@ DWORD __fastcall CustomizePerformance_GetPerfPkgDesc(DWORD* _CustomizePerformanc
                 switch (UpgradePart)
                 {
                 case 1:
-                    result = CarCustomizeManager_IsRotaryCar((DWORD*)_gCarCustomizeManager, 0)
+                    result = CarCustomizeManager_IsRotaryCar(gCarCustomizeManager, 0)
                         ? CarConfigs[CarTypeID].Names.PerformanceEngineLevel2Item1Rotary
                         : CarConfigs[CarTypeID].Names.PerformanceEngineLevel2Item1;
                     break;
@@ -283,7 +283,7 @@ DWORD __fastcall CustomizePerformance_GetPerfPkgDesc(DWORD* _CustomizePerformanc
                 switch (UpgradePart)
                 {
                 case 1:
-                    result = CarCustomizeManager_IsRotaryCar((DWORD*)_gCarCustomizeManager, 0)
+                    result = CarCustomizeManager_IsRotaryCar(gCarCustomizeManager, 0)
                         ? CarConfigs[CarTypeID].Names.PerformanceEngineLevel4Item1Rotary
                         : CarConfigs[CarTypeID].Names.PerformanceEngineLevel4Item1;
                     break;
@@ -291,7 +291,7 @@ DWORD __fastcall CustomizePerformance_GetPerfPkgDesc(DWORD* _CustomizePerformanc
                     result = CarConfigs[CarTypeID].Names.PerformanceEngineLevel4Item2;
                     break;
                 case 3:
-                    result = CarCustomizeManager_IsCastrolCar((DWORD*)_gCarCustomizeManager, 0)
+                    result = CarCustomizeManager_IsCastrolCar(gCarCustomizeManager, 0)
                         ? CarConfigs[CarTypeID].Names.PerformanceEngineLevel4Item3Castrol
                         : CarConfigs[CarTypeID].Names.PerformanceEngineLevel4Item3;
                     break;
@@ -478,13 +478,13 @@ DWORD __fastcall CustomizePerformance_GetPerfPkgDesc(DWORD* _CustomizePerformanc
     return result;
 }
 
-DWORD __fastcall CustomizePerformance_GetPerfPkgBrand(DWORD* _CustomizePerformance, void* EDX_Unused, int PerformancePartType, int UpgradePackage, int UpgradePart, bool IsTurbo)
+DWORD __fastcall CustomizePerformance_GetPerfPkgBrand(CustomizePerformance* _CustomizePerformance, void* EDX_Unused, int PerformancePartType, int UpgradePackage, int UpgradePart, bool IsTurbo)
 {
     unsigned int result = -1; // eax
 
     // Get CarType Info
-    void* FECarRecord = *(void**)_FECarRecord;
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
     if (UpgradePackage)
     {
@@ -727,7 +727,7 @@ DWORD __fastcall CustomizePerformance_GetPerfPkgBrand(DWORD* _CustomizePerforman
                 switch (UpgradePart)
                 {
                 case 1:
-                    result = CarCustomizeManager_IsRotaryCar((DWORD*)_gCarCustomizeManager, 0)
+                    result = CarCustomizeManager_IsRotaryCar(gCarCustomizeManager, 0)
                         ? CarConfigs[CarTypeID].Icons.PerformanceEngineLevel2Item1Rotary
                         : CarConfigs[CarTypeID].Icons.PerformanceEngineLevel2Item1;
                     break;
@@ -757,7 +757,7 @@ DWORD __fastcall CustomizePerformance_GetPerfPkgBrand(DWORD* _CustomizePerforman
                 switch (UpgradePart)
                 {
                 case 1:
-                    result = CarCustomizeManager_IsRotaryCar((DWORD*)_gCarCustomizeManager, 0)
+                    result = CarCustomizeManager_IsRotaryCar(gCarCustomizeManager, 0)
                         ? CarConfigs[CarTypeID].Icons.PerformanceEngineLevel4Item1Rotary
                         : CarConfigs[CarTypeID].Icons.PerformanceEngineLevel4Item1;
                     break;
@@ -765,7 +765,7 @@ DWORD __fastcall CustomizePerformance_GetPerfPkgBrand(DWORD* _CustomizePerforman
                     result = CarConfigs[CarTypeID].Icons.PerformanceEngineLevel4Item2;
                     break;
                 case 3:
-                    result = CarCustomizeManager_IsCastrolCar((DWORD*)_gCarCustomizeManager, 0)
+                    result = CarCustomizeManager_IsCastrolCar(gCarCustomizeManager, 0)
                         ? CarConfigs[CarTypeID].Icons.PerformanceEngineLevel4Item3Castrol
                         : CarConfigs[CarTypeID].Icons.PerformanceEngineLevel4Item3;
                     break;
@@ -962,8 +962,8 @@ unsigned int CustomizePerformance_GetPerfPkgLevelIconHash(int PerfPkgType, int P
     unsigned int result; // eax
 
     // Get CarType Info
-    void* FECarRecord = *(void**)_FECarRecord;
-    int CarTypeID = FECarRecord_GetType(FECarRecord);
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
     switch (PerfPkgType)
     {
@@ -1118,7 +1118,7 @@ unsigned int CustomizePerformance_GetPerfPkgLevelIconHash(int PerfPkgType, int P
         }
         break;
     case 5: // Turbo/Supercharger
-        if (CarCustomizeManager_IsTurbo((DWORD*)_gCarCustomizeManager))
+        if (CarCustomizeManager_IsTurbo(gCarCustomizeManager))
         {
             switch (PerfPkgLevel)
             {
@@ -1216,7 +1216,7 @@ unsigned int CustomizePerformance_GetPerfPkgLevelIconHash(int PerfPkgType, int P
     return result;
 }
 
-void __fastcall CustomizePerformance_RefreshHeader(DWORD* _CustomizePerformance, void* EDX_Unused)
+void __fastcall CustomizePerformance_RefreshHeader(CustomizePerformance* _CustomizePerformance, void* EDX_Unused)
 {
     int BrandID = 0;
     float EstimatedValues[3];
@@ -1225,15 +1225,15 @@ void __fastcall CustomizePerformance_RefreshHeader(DWORD* _CustomizePerformance,
     Attrib[6] = 0x883128;
     Attrib[7] = -1;
 
-    DWORD* Slider1 = _CustomizePerformance + 117;
-    DWORD* Slider2 = _CustomizePerformance + 134;
-    DWORD* Slider3 = _CustomizePerformance + 151;
+    TwoStageSlider* Slider1 = &_CustomizePerformance->AccelSlider;
+    TwoStageSlider* Slider2 = &_CustomizePerformance->HandlingSlider;
+    TwoStageSlider* Slider3 = &_CustomizePerformance->TopSpeedSlider;
 
     DWORD PackageLevelHash = CT_bStringHash("PN_LEVEL_0");
 
-    DWORD* FECarRecord = *(DWORD**)_FECarRecord;
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
 
-    if (bList_TraversebList(_CustomizePerformance + 12, 0) == _CustomizePerformance[59])
+    if (bList_TraversebList(&_CustomizePerformance->Options.Options, 0) == _CustomizePerformance->Options.iNumBookEnds)
     {
         cSlider_SetValue(Slider1, 0.5f);
         cSlider_SetValue(Slider2, 0.33f);
@@ -1244,26 +1244,26 @@ void __fastcall CustomizePerformance_RefreshHeader(DWORD* _CustomizePerformance,
 
         for (BrandID = 1; BrandID <= 3; BrandID++)
         {
-            FEngSetInvisible((DWORD*)_CustomizePerformance[110 + BrandID]);
-            FEngSetInvisible((DWORD*)_CustomizePerformance[113 + BrandID]);
-            DWORD* BrandIconObj = FEngFindObject((char const*)_CustomizePerformance[4], FEngHashString("BRAND_ICON_%d", BrandID));
+            FEngSetInvisible(_CustomizePerformance->DescLines[BrandID - 1]);
+            FEngSetInvisible(_CustomizePerformance->DescBullets[BrandID - 1]);
+            FEObject* BrandIconObj = FEngFindObject(_CustomizePerformance->PackageFilename, FEngHashString("BRAND_ICON_%d", BrandID));
             FEngSetInvisible(BrandIconObj);
         }
 
-        DWORD* CostGroup = FEngFindObject((char const*)_CustomizePerformance[4], 0x8D1559A4);
+        FEObject* CostGroup = FEngFindObject(_CustomizePerformance->PackageFilename, 0x8D1559A4);
         FEngSetInvisible(CostGroup);
     }
     else
     {
-        DWORD* SelectedPart = CustomizationScreen_GetSelectedPart(_CustomizePerformance);
-        int PackageLevel = SelectedPart[5];
-        int PackageType = SelectedPart[6];
-        CarCustomizeManager_PreviewPerfPkg((DWORD*)_gCarCustomizeManager, PackageType, PackageLevel);
+        SelectablePart* SelectedPart = (SelectablePart*)CustomizationScreen_GetSelectedPart(_CustomizePerformance);
+        int PackageLevel = SelectedPart->UpgradeLevel;
+        int PackageType = SelectedPart->PhysicsType;
+        CarCustomizeManager_PreviewPerfPkg(gCarCustomizeManager, PackageType, PackageLevel);
 
         EstimatedValues[0] = 0.0f;
         EstimatedValues[1] = 0.0f;
         EstimatedValues[2] = 0.0f;
-        Physics_Info_EstimatePerformance((DWORD*)_PhysicsUpgrades, EstimatedValues);
+        Physics_Info_EstimatePerformance((Attrib_Gen_pvehicle*)_PhysicsUpgrades, EstimatedValues);
 
         cSlider_SetValue(Slider1, EstimatedValues[2]);
         cSlider_SetValue(Slider2, EstimatedValues[1]);
@@ -1272,31 +1272,31 @@ void __fastcall CustomizePerformance_RefreshHeader(DWORD* _CustomizePerformance,
         TwoStageSlider_Draw(Slider2);
         TwoStageSlider_Draw(Slider3);
 
-        switch (SelectedPart[5])
+        switch (SelectedPart->UpgradeLevel)
         {
         case 0: // Stock
             PackageLevelHash = FEShoppingCartItem_GetPerfPkgLevelHash(PackageType, 0);
-            FEngSetInvisible(FEngFindObject((char const*)_CustomizePerformance[4], 0x957FC90)); // Info area
-            FEngSetInvisible(FEngFindObject((char const*)_CustomizePerformance[4], 0x21DCC127)); // Info area bg
+            FEngSetInvisible(FEngFindObject(_CustomizePerformance->PackageFilename, 0x957FC90)); // Info area
+            FEngSetInvisible(FEngFindObject(_CustomizePerformance->PackageFilename, 0x21DCC127)); // Info area bg
             break;
         case 7: // Junkman
             PackageLevelHash = FEShoppingCartItem_GetPerfPkgLevelHash(PackageType, 7);
-            FEngSetVisible(FEngFindObject((char const*)_CustomizePerformance[4], 0x957FC90)); // Info area
-            FEngSetVisible(FEngFindObject((char const*)_CustomizePerformance[4], 0x21DCC127)); // Info area bg
+            FEngSetVisible(FEngFindObject(_CustomizePerformance->PackageFilename, 0x957FC90)); // Info area
+            FEngSetVisible(FEngFindObject(_CustomizePerformance->PackageFilename, 0x21DCC127)); // Info area bg
             break;
         default:
-            PackageLevelHash = FEShoppingCartItem_GetPerfPkgLevelHash(PackageType, 6 - Physics_Upgrades_GetMaxLevel((DWORD*)_PhysicsUpgrades, PackageType) + PackageLevel);
-            FEngSetVisible(FEngFindObject((char const*)_CustomizePerformance[4], 0x957FC90)); // Info area
-            FEngSetVisible(FEngFindObject((char const*)_CustomizePerformance[4], 0x21DCC127)); // Info area bg
+            PackageLevelHash = FEShoppingCartItem_GetPerfPkgLevelHash(PackageType, 6 - Physics_Upgrades_GetMaxLevel((Attrib_Gen_pvehicle*)_PhysicsUpgrades, PackageType) + PackageLevel);
+            FEngSetVisible(FEngFindObject(_CustomizePerformance->PackageFilename, 0x957FC90)); // Info area
+            FEngSetVisible(FEngFindObject(_CustomizePerformance->PackageFilename, 0x21DCC127)); // Info area bg
             break;
         }
 
-        if (SelectedPart[5]) // Not stock
+        if (SelectedPart->UpgradeLevel) // Not stock
         {
-            int MaxPackages = CarCustomizeManager_GetMaxPackages((DWORD*)_gCarCustomizeManager, PackageType);
+            int MaxPackages = CarCustomizeManager_GetMaxPackages(gCarCustomizeManager, PackageType);
             int NumPartsInPackage = 3;
 
-            int RealPackageLevel = MaxPackages + PackageLevel - Physics_Upgrades_GetMaxLevel((DWORD*)_PhysicsUpgrades, PackageType);
+            int RealPackageLevel = MaxPackages + PackageLevel - Physics_Upgrades_GetMaxLevel((Attrib_Gen_pvehicle*)_PhysicsUpgrades, PackageType);
             if (CustomizeIsInBackRoom() || PackageLevel == 7) // Junkman
             {
                 PackageLevel = 0;
@@ -1306,44 +1306,44 @@ void __fastcall CustomizePerformance_RefreshHeader(DWORD* _CustomizePerformance,
 
             for (BrandID = 1; BrandID <= 3; BrandID++)
             {
-                bool IsTurbo = CarCustomizeManager_IsTurbo((DWORD*)_gCarCustomizeManager);
+                bool IsTurbo = CarCustomizeManager_IsTurbo(gCarCustomizeManager);
                 DWORD PerfPkgDesc = CustomizePerformance_GetPerfPkgDesc(_CustomizePerformance, EDX_Unused, PackageType, RealPackageLevel, BrandID, IsTurbo);
 
                 if (DoesStringExist(PerfPkgDesc))
                 {
-                    FEngSetVisible((DWORD*)_CustomizePerformance[110 + BrandID]);
-                    FEngSetVisible((DWORD*)_CustomizePerformance[113 + BrandID]);
-                    FEngSetLanguageHash_obj((DWORD*)_CustomizePerformance[110 + BrandID], PerfPkgDesc);
+                    FEngSetVisible(_CustomizePerformance->DescLines[BrandID - 1]);
+                    FEngSetVisible(_CustomizePerformance->DescBullets[BrandID - 1]);
+                    FEngSetLanguageHash_obj(_CustomizePerformance->DescLines[BrandID - 1], PerfPkgDesc);
                 }
                 else
                 {
-                    FEngSetInvisible((DWORD*)_CustomizePerformance[110 + BrandID]);
-                    FEngSetInvisible((DWORD*)_CustomizePerformance[113 + BrandID]);
+                    FEngSetInvisible(_CustomizePerformance->DescLines[BrandID - 1]);
+                    FEngSetInvisible(_CustomizePerformance->DescBullets[BrandID - 1]);
                 }
-                Attrib_Gen_frontend_frontend(Attrib, FECarRecord[1], 0, 0);
+                Attrib_Gen_frontend_frontend((Attrib_Instance*)Attrib, TheFECarRecord->FEKey, 0, 0);
                 Attrib[7] = 3;
 
                 DWORD BrandIconTexHash = CustomizePerformance_GetPerfPkgBrand(_CustomizePerformance, EDX_Unused, PackageType, RealPackageLevel, BrandID, IsTurbo);
                 DWORD BrandIconObjHash = FEngHashString("BRAND_ICON_%d", BrandID);
-                DWORD* BrandIconObj = FEngFindObject((char const*)_CustomizePerformance[4], BrandIconObjHash);
-                DWORD* BrandIconTexInfo = GetTextureInfo(BrandIconTexHash, 0, 0);
+                FEObject* BrandIconObj = FEngFindObject(_CustomizePerformance->PackageFilename, BrandIconObjHash);
+                TextureInfo* BrandIconTexInfo = GetTextureInfo(BrandIconTexHash, 0, 0);
 
                 if (BrandIconTexInfo)
                 {
                     FEngSetVisible(BrandIconObj);
-                    FEngSetTextureHash_obj(BrandIconObj, BrandIconTexHash);
+                    FEngSetTextureHash_obj((FEImage*)BrandIconObj, BrandIconTexHash);
                 }
                 else
                 {
                     FEngSetInvisible(BrandIconObj);
                 }
                 Attrib[7] = -1;
-                Attrib_Instance_dtInstance(Attrib);
+                Attrib_Instance_dtInstance((Attrib_Instance*)Attrib);
 
                 if (BrandID > NumPartsInPackage)
                 {
-                    FEngSetInvisible((DWORD*)_CustomizePerformance[110 + BrandID]);
-                    FEngSetInvisible((DWORD*)_CustomizePerformance[113 + BrandID]);
+                    FEngSetInvisible(_CustomizePerformance->DescLines[BrandID - 1]);
+                    FEngSetInvisible(_CustomizePerformance->DescBullets[BrandID - 1]);
                     FEngSetInvisible(BrandIconObj);
                 }
             }
@@ -1351,76 +1351,69 @@ void __fastcall CustomizePerformance_RefreshHeader(DWORD* _CustomizePerformance,
     }
 
     CustomizationScreen_RefreshHeader(_CustomizePerformance);
-    FEngSetLanguageHash_obj((DWORD*)_CustomizePerformance[75], PackageLevelHash);
+    FEngSetLanguageHash_obj(_CustomizePerformance->pOptionName, PackageLevelHash);
 }
 
-void __fastcall CustomizePerformance_Setup(DWORD* _CustomizePerformance, void* EDX_Unused)
+void __fastcall CustomizePerformance_Setup(CustomizePerformance* _CustomizePerformance, void* EDX_Unused)
 {
     const char* FEngPackage; // ebx MAPDST
     int DetailTextLineHash; // eax
     int PerformanceDetailsIconHash; // eax
     int PerformancePartType; // ebp
     unsigned int UnlockHash; // ebx MAPDST
-    DWORD* ASelectablePart; // eax MAPDST
-    DWORD* v16; // eax
-    int v17; // ecx
-    DWORD* v18; // edi
-    DWORD* v19; // eax
-    DWORD* v20; // edi
+    SelectablePart* ASelectablePart; // eax MAPDST
+    SelectablePart* v20; // edi
     int MaxPackages; // ebx
     int MaxLevel; // eax
     bool IsLocked; // al
-    int v25; // eax
+    UserProfile* v25; // eax
     bool InstalledPart; // zf
     int CarType; // eax
     int UpgradeLevel; // edi
-    int PerfPartInCart; // eax
-    DWORD* v34; // eax
-    int v35; // ecx
-    DWORD* v36; // edx
-    DWORD* v37; // eax
+    ShoppingCartItem* PerfPartInCart; // eax
     int unk_0a; // [esp+60h] [ebp-78h]
     int v46; // [esp+64h] [ebp-74h]
-    DWORD PartList[2]; // [esp+68h] [ebp-70h] BYREF
+    bTList<SelectablePart> PartList; // [esp+68h] [ebp-70h] BYREF
 
     DWORD TheAttrib[5]; // [esp+88h] [ebp-50h] BYREF
-    DWORD TheSelectablePart[11]; // [esp+9Ch] [ebp-3Ch] BYREF
+    DWORD TheSelectablePartBuf[sizeof(SelectablePart) / sizeof(DWORD)]; // [esp+9Ch] [ebp-3Ch] BYREF, raw storage: the game vtable is written below, no C++ ctor/dtor
+    SelectablePart* TheSelectablePart = (SelectablePart*)TheSelectablePartBuf;
     int i; // [esp+D4h] [ebp-4h]
 
     // Get car and customization record
-    DWORD* FEDatabase = *(DWORD**)_FEDatabase;
-    DWORD* FECarRecord = *(DWORD**)_FECarRecord;
-    DWORD* CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle((DWORD*)(*((DWORD*)FEDatabase + 4) + 0x414), ((BYTE*)FECarRecord)[16]);
+    cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    FECustomizationRecord* CustomizationRecord = (FECustomizationRecord*)FEPlayerCarDB_GetCustomizationRecordByHandle(FEDatabase->CurrentUserProfiles[0]->GetPlayersCarStable(), TheFECarRecord->Customization);
 
-    if ((*((BYTE*)FEDatabase + 300) & 1) == 0 && !*(bool*)g_bTestCareerCustomization)
-        cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, 0xDE511657, (const char*)_CustomizePerformance[4], 0);
+    if ((*(BYTE*)&FEDatabase->FEGameMode & 1) == 0 && !*(bool*)g_bTestCareerCustomization)
+        cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, 0xDE511657, _CustomizePerformance->PackageFilename, 0);
 
-    FEngPackage = (const char*)_CustomizePerformance[4];
+    FEngPackage = _CustomizePerformance->PackageFilename;
 
     for (i = 1; i <= 3; i++) // Initialize part icon and strings (3)
     {
         DetailTextLineHash = FEngHashString("DETAIL_TEXT_LINE%d", i);
-        _CustomizePerformance[110 + i] = (DWORD)FEngFindString(FEngPackage, DetailTextLineHash);
+        _CustomizePerformance->DescLines[i - 1] = (FEString*)FEngFindString(FEngPackage, DetailTextLineHash);
 
         PerformanceDetailsIconHash = FEngHashString("PERFORMANCE_DETAILS_ICON%d", i);
-        _CustomizePerformance[113 + i] = (DWORD)FEngFindImage(FEngPackage, PerformanceDetailsIconHash);
+        _CustomizePerformance->DescBullets[i - 1] = (FEImage*)FEngFindImage(FEngPackage, PerformanceDetailsIconHash);
     }
 
 
-    float CurrAccel = CarCustomizeManager_GetPerformanceRating((DWORD*)_gCarCustomizeManager, 2, 1);
-    float PreviewAccel = CarCustomizeManager_GetPerformanceRating((DWORD*)_gCarCustomizeManager, 2, 0);
-    TwoStageSlider_Init(_CustomizePerformance + 117, FEngPackage, "ACCELERATION", 0.0, 1.0, 0.0, CurrAccel, PreviewAccel, 160.0);
+    float CurrAccel = CarCustomizeManager_GetPerformanceRating(gCarCustomizeManager, 2, 1);
+    float PreviewAccel = CarCustomizeManager_GetPerformanceRating(gCarCustomizeManager, 2, 0);
+    TwoStageSlider_Init(&_CustomizePerformance->AccelSlider, FEngPackage, "ACCELERATION", 0.0, 1.0, 0.0, CurrAccel, PreviewAccel, 160.0);
 
-    float CurrHandling = CarCustomizeManager_GetPerformanceRating((DWORD*)_gCarCustomizeManager, 1, 1);
-    float PreviewHandling = CarCustomizeManager_GetPerformanceRating((DWORD*)_gCarCustomizeManager, 1, 0);
-    TwoStageSlider_Init(_CustomizePerformance + 134, FEngPackage, "HANDLING", 0.0, 1.0, 0.0, CurrHandling, PreviewHandling, 160.0);
+    float CurrHandling = CarCustomizeManager_GetPerformanceRating(gCarCustomizeManager, 1, 1);
+    float PreviewHandling = CarCustomizeManager_GetPerformanceRating(gCarCustomizeManager, 1, 0);
+    TwoStageSlider_Init(&_CustomizePerformance->HandlingSlider, FEngPackage, "HANDLING", 0.0, 1.0, 0.0, CurrHandling, PreviewHandling, 160.0);
 
-    float CurrTopSpeed = CarCustomizeManager_GetPerformanceRating((DWORD*)_gCarCustomizeManager, 0, 1);
-    float PreviewTopSpeed = CarCustomizeManager_GetPerformanceRating((DWORD*)_gCarCustomizeManager, 0, 0);
-    TwoStageSlider_Init(_CustomizePerformance + 151, FEngPackage, "TOPSPEED", 0.0, 1.0, 0.0, CurrTopSpeed, PreviewTopSpeed, 160.0);
+    float CurrTopSpeed = CarCustomizeManager_GetPerformanceRating(gCarCustomizeManager, 0, 1);
+    float PreviewTopSpeed = CarCustomizeManager_GetPerformanceRating(gCarCustomizeManager, 0, 0);
+    TwoStageSlider_Init(&_CustomizePerformance->TopSpeedSlider, FEngPackage, "TOPSPEED", 0.0, 1.0, 0.0, CurrTopSpeed, PreviewTopSpeed, 160.0);
 
 
-    switch (_CustomizePerformance[82])
+    switch (_CustomizePerformance->Category)
     {
     case MenuID::Customize_Performance_Engine:
     default:
@@ -1446,27 +1439,25 @@ void __fastcall CustomizePerformance_Setup(DWORD* _CustomizePerformance, void* E
         break;
     }
 
-    _CustomizePerformance[87] = FEShoppingCartItem_GetPerfPkgCatHash(PerformancePartType);
+    _CustomizePerformance->DisplayHelper.TitleHash = FEShoppingCartItem_GetPerfPkgCatHash(PerformancePartType);
 
-    // Init part list
-    PartList[0] = (DWORD)PartList;
-    PartList[1] = (DWORD)PartList;
+    // Init part list (done by the bTList constructor)
 
     // Stock Part (TODO: Fix stock on backroom so the user can remove a junkman part)
     if (!CustomizeIsInBackRoom())
     {
-        ASelectablePart = (DWORD*)j_malloc(0x2Cu);
+        ASelectablePart = (SelectablePart*)j_malloc(sizeof(SelectablePart));
         if (ASelectablePart)
         {
-            *ASelectablePart = SelectablePart_vtable;
-            ASelectablePart[3] = 0;
-            ASelectablePart[4] = 0;
-            ASelectablePart[5] = 0;
-            ASelectablePart[6] = PerformancePartType;
-            *((BYTE*)ASelectablePart + 28) = 1; // IsPerformancePart
-            ASelectablePart[8] = 1;
-            ASelectablePart[9] = 0;
-            *((BYTE*)ASelectablePart + 40) = 0; // IsJunkman
+            *(DWORD*)ASelectablePart = SelectablePart_vtable; // vptr
+            ASelectablePart->ThePart = 0;
+            ASelectablePart->CarSlotID = CARSLOTID_MODEL_FIRST;
+            ASelectablePart->UpgradeLevel = 0;
+            ASelectablePart->PhysicsType = (Physics_Upgrades_Type)PerformancePartType;
+            ASelectablePart->PerformancePkg = 1; // IsPerformancePart
+            ASelectablePart->PartState = CPS_AVAILABLE;
+            ASelectablePart->Price = 0;
+            ASelectablePart->JunkmanPart = 0; // IsJunkman
         }
         else
         {
@@ -1480,18 +1471,18 @@ void __fastcall CustomizePerformance_Setup(DWORD* _CustomizePerformance, void* E
     {
         UnlockHash = 0;
         
-        ASelectablePart = (DWORD*)j_malloc(0x2Cu);
+        ASelectablePart = (SelectablePart*)j_malloc(sizeof(SelectablePart));
         if (ASelectablePart)
         {
-            *ASelectablePart = SelectablePart_vtable;
-            ASelectablePart[3] = 0;
-            ASelectablePart[4] = 0;
-            ASelectablePart[5] = 7;
-            ASelectablePart[6] = PerformancePartType;
-            *((BYTE*)ASelectablePart + 28) = 1; // IsPerformancePart
-            ASelectablePart[8] = 1;
-            ASelectablePart[9] = 0;
-            *((BYTE*)ASelectablePart + 40) = 1; // IsJunkman
+            *(DWORD*)ASelectablePart = SelectablePart_vtable; // vptr
+            ASelectablePart->ThePart = 0;
+            ASelectablePart->CarSlotID = CARSLOTID_MODEL_FIRST;
+            ASelectablePart->UpgradeLevel = 7;
+            ASelectablePart->PhysicsType = (Physics_Upgrades_Type)PerformancePartType;
+            ASelectablePart->PerformancePkg = 1; // IsPerformancePart
+            ASelectablePart->PartState = CPS_AVAILABLE;
+            ASelectablePart->Price = 0;
+            ASelectablePart->JunkmanPart = 1; // IsJunkman
         }
         else
         {
@@ -1499,59 +1490,51 @@ void __fastcall CustomizePerformance_Setup(DWORD* _CustomizePerformance, void* E
         }
         CustomizationScreen_AddPartOption(_CustomizePerformance, ASelectablePart, CustomizePerformance_GetPerfPkgLevelIconHash(PerformancePartType, 7), 7u, 0, UnlockHash, 0);
 
-        if (CarCustomizeManager_IsPartInstalled((DWORD*)_gCarCustomizeManager, ASelectablePart))
+        if (CarCustomizeManager_IsPartInstalled(gCarCustomizeManager, ASelectablePart))
         {
-            ASelectablePart[8] = ASelectablePart[8] & 0xF | 0x10;
+            ASelectablePart->PartState = (eCustomizePartState)(ASelectablePart->PartState & 0xF | 0x10);
         }
-        else if (CarCustomizeManager_IsPartInCart((DWORD*)_gCarCustomizeManager, ASelectablePart))
+        else if (CarCustomizeManager_IsPartInCart(gCarCustomizeManager, ASelectablePart))
         {
-            ASelectablePart[8] = ASelectablePart[8] & 0xF | 0x20;
+            ASelectablePart->PartState = (eCustomizePartState)(ASelectablePart->PartState & 0xF | 0x20);
         }
     }
     else
     {
-        CarCustomizeManager_GetPerformancePartsList((DWORD*)_gCarCustomizeManager, PerformancePartType, PartList);
+        CarCustomizeManager_GetPerformancePartsList(gCarCustomizeManager, PerformancePartType, &PartList);
     }
 
     // Other parts
-    v16 = (DWORD*)PartList[0];
-    
-    for (unk_0a = 1; (DWORD*)PartList[0] != PartList; ++unk_0a)
+    for (unk_0a = 1; !PartList.IsEmpty(); ++unk_0a)
     {
-        v17 = *v16;
-        v18 = v16;
-        v19 = (DWORD*)v16[1];
-        v20 = (DWORD*)(v18 - 1);
-        *v19 = v17;
-        *(DWORD*)(v17 + 4) = (DWORD)v19;
+        v20 = PartList.RemoveHead();
 
-        MaxPackages = CarCustomizeManager_GetMaxPackages((DWORD*)_gCarCustomizeManager, PerformancePartType);
-        v46 = *((DWORD*)v20 + 5);
-        MaxLevel = Physics_Upgrades_GetMaxLevel((DWORD*)_PhysicsUpgrades, PerformancePartType);
-        UnlockHash = CarCustomizeManager_GetUnlockHash((DWORD*)_gCarCustomizeManager, _CustomizePerformance[82], MaxPackages + v46 - MaxLevel);
-        IsLocked = CarCustomizeManager_IsPartLocked((DWORD*)_gCarCustomizeManager, EDX_Unused, v20, 0);
+        MaxPackages = CarCustomizeManager_GetMaxPackages(gCarCustomizeManager, PerformancePartType);
+        v46 = v20->UpgradeLevel;
+        MaxLevel = Physics_Upgrades_GetMaxLevel((Attrib_Gen_pvehicle*)_PhysicsUpgrades, PerformancePartType);
+        UnlockHash = CarCustomizeManager_GetUnlockHash(gCarCustomizeManager, _CustomizePerformance->Category, MaxPackages + v46 - MaxLevel);
+        IsLocked = CarCustomizeManager_IsPartLocked(gCarCustomizeManager, EDX_Unused, v20, 0);
         CustomizationScreen_AddPartOption(_CustomizePerformance, v20, CustomizePerformance_GetPerfPkgLevelIconHash(PerformancePartType, 6 + v46 - MaxLevel), unk_0a, 0, UnlockHash, IsLocked);
-        v16 = (DWORD*)PartList[0];
     }
 
-    v25 = *((DWORD*)FEDatabase + 4);
-    if ((((*(DWORD*)(v25 + 172) & 0x2000) != 0 && (*((BYTE*)FEDatabase + 300) & 1) == 0)
-        || *(BYTE*)(v25 + 37084))
-        && Physics_Upgrades_CanInstallJunkman((DWORD*)_PhysicsUpgrades, PerformancePartType)
+    v25 = FEDatabase->CurrentUserProfiles[0];
+    if ((((v25->TheCareerSettings.SpecialFlags & 0x2000) != 0 && (*(BYTE*)&FEDatabase->FEGameMode & 1) == 0)
+        || v25->CareerModeHasBeenCompletedAtLeastOnce)
+        && Physics_Upgrades_CanInstallJunkman((Attrib_Gen_pvehicle*)_PhysicsUpgrades, PerformancePartType)
         && !CustomizeIsInBackRoom())
     {
-        ASelectablePart = (DWORD*)j_malloc(0x2Cu);
+        ASelectablePart = (SelectablePart*)j_malloc(sizeof(SelectablePart));
         if (ASelectablePart)
         {
-            *ASelectablePart = SelectablePart_vtable;
-            ASelectablePart[3] = 0;
-            ASelectablePart[4] = 0;
-            ASelectablePart[5] = 7;
-            ASelectablePart[6] = PerformancePartType;
-            *((BYTE*)ASelectablePart + 28) = 1; // IsPerformancePart
-            ASelectablePart[8] = 1;
-            ASelectablePart[9] = 0;
-            *((BYTE*)ASelectablePart + 40) = 1; // IsJunkman
+            *(DWORD*)ASelectablePart = SelectablePart_vtable; // vptr
+            ASelectablePart->ThePart = 0;
+            ASelectablePart->CarSlotID = CARSLOTID_MODEL_FIRST;
+            ASelectablePart->UpgradeLevel = 7;
+            ASelectablePart->PhysicsType = (Physics_Upgrades_Type)PerformancePartType;
+            ASelectablePart->PerformancePkg = 1; // IsPerformancePart
+            ASelectablePart->PartState = CPS_AVAILABLE;
+            ASelectablePart->Price = 0;
+            ASelectablePart->JunkmanPart = 1; // IsJunkman
         }
         else
         {
@@ -1561,82 +1544,72 @@ void __fastcall CustomizePerformance_Setup(DWORD* _CustomizePerformance, void* E
 
         if (ASelectablePart)
         {
-            if (*((BYTE*)ASelectablePart + 28))
+            if (ASelectablePart->PerformancePkg)
             {
-                if (*((BYTE*)ASelectablePart + 40))
+                if (ASelectablePart->JunkmanPart)
                 {
-                    if (CarCustomizeManager_IsJunkmanInstalled((DWORD*)_gCarCustomizeManager, ASelectablePart[6]))
+                    if (CarCustomizeManager_IsJunkmanInstalled(gCarCustomizeManager, ASelectablePart->PhysicsType))
                     {
                     LABEL_46:
-                        ASelectablePart[8] = ASelectablePart[8] & 0xF | 0x10;
+                        ASelectablePart->PartState = (eCustomizePartState)(ASelectablePart->PartState & 0xF | 0x10);
                         goto LABEL_51;
                     }
                     goto LABEL_49;
                 } 
-                InstalledPart = ASelectablePart[5] == ((BYTE*)CustomizationRecord)[4 * ASelectablePart[6] + 280];
+                InstalledPart = ASelectablePart->UpgradeLevel == *(BYTE*)&CustomizationRecord->InstalledPhysics.Part[ASelectablePart->PhysicsType];
             }
             else
             {
-                CarType = FECarRecord_GetType(FECarRecord);
-                InstalledPart = FECustomizationRecord_GetInstalledPart(CustomizationRecord, CarType, ASelectablePart[4]) == (DWORD*)ASelectablePart[3];
+                CarType = FECarRecord_GetType(TheFECarRecord);
+                InstalledPart = FECustomizationRecord_GetInstalledPart(CustomizationRecord, CarType, ASelectablePart->CarSlotID) == ASelectablePart->ThePart;
             }
             if (InstalledPart)
                 goto LABEL_46;
         }
     LABEL_49:
-        if (CarCustomizeManager_IsPartInCart((DWORD*)_gCarCustomizeManager, ASelectablePart))
+        if (CarCustomizeManager_IsPartInCart(gCarCustomizeManager, ASelectablePart))
         {
-            ASelectablePart[8] = ASelectablePart[8] & 0xF | 0x20;
+            ASelectablePart->PartState = (eCustomizePartState)(ASelectablePart->PartState & 0xF | 0x20);
         }
     }
 LABEL_51:
-    if (CustomizeIsInBackRoom() && ((*((BYTE*)FEDatabase + 300) & 1) != 0 || *(bool*)g_bTestCareerCustomization))
+    if (CustomizeIsInBackRoom() && ((*(BYTE*)&FEDatabase->FEGameMode & 1) != 0 || *(bool*)g_bTestCareerCustomization))
     {
-        if (*((BYTE*)_CustomizePerformance + 297))
+        if (_CustomizePerformance->bFadeInIconsImmediately)
         {
-            *((BYTE*)_CustomizePerformance + 284) = 0;
-            *((BYTE*)_CustomizePerformance + 281) = 1;
-            *((BYTE*)_CustomizePerformance + 282) = 0;
-            _CustomizePerformance[68] = 0;
+            _CustomizePerformance->Options.bDelayUpdate = 0;
+            _CustomizePerformance->Options.bFadingIn = 1;
+            _CustomizePerformance->Options.bFadingOut = 0;
+            *(DWORD*)&_CustomizePerformance->Options.fCurFadeTime = 0; // 0.0f
         }
-        (*(void(__thiscall**)(DWORD*, int))(_CustomizePerformance[11] + 64))(_CustomizePerformance + 11, 1); // IconScroller::SetInitialPos
+        (*(void(__thiscall**)(IconScroller*, int))((BYTE*)_CustomizePerformance->Options.vtable + 64))(&_CustomizePerformance->Options, 1); // IconScroller::SetInitialPos
     }
     else
     {
-        UpgradeLevel = ((BYTE*)CustomizationRecord)[4 * ASelectablePart[6] + 280];
-        TheSelectablePart[0] = (DWORD)SelectablePart_vtable;
-            TheSelectablePart[3] = 0;
-        TheSelectablePart[4] = 0;
-        TheSelectablePart[5] = 0;
-        TheSelectablePart[6] = PerformancePartType;
-        *((BYTE*)TheSelectablePart + 28) = 1;
-        TheSelectablePart[8] = 1;
-        TheSelectablePart[9] = 0;
-        *((BYTE*)TheSelectablePart + 40) = 0;
-        PerfPartInCart = CarCustomizeManager_IsPartTypeInCart((DWORD*)_gCarCustomizeManager, TheSelectablePart);
+        UpgradeLevel = *(BYTE*)&CustomizationRecord->InstalledPhysics.Part[ASelectablePart->PhysicsType];
+        *(DWORD*)TheSelectablePart = (DWORD)SelectablePart_vtable; // vptr
+        TheSelectablePart->ThePart = 0;
+        TheSelectablePart->CarSlotID = CARSLOTID_MODEL_FIRST;
+        TheSelectablePart->UpgradeLevel = 0;
+        TheSelectablePart->PhysicsType = (Physics_Upgrades_Type)PerformancePartType;
+        TheSelectablePart->PerformancePkg = 1;
+        TheSelectablePart->PartState = CPS_AVAILABLE;
+        TheSelectablePart->Price = 0;
+        TheSelectablePart->JunkmanPart = 0;
+        PerfPartInCart = CarCustomizeManager_IsPartTypeInCart(gCarCustomizeManager, TheSelectablePart);
 
         if (PerfPartInCart)
-            UpgradeLevel = *(DWORD*)(*(DWORD*)(PerfPartInCart + 12) + 20);
+            UpgradeLevel = PerfPartInCart->ToBuy->UpgradeLevel;
 
-        if (*((BYTE*)_CustomizePerformance + 297))
+        if (_CustomizePerformance->bFadeInIconsImmediately)
         {
-            *((BYTE*)_CustomizePerformance + 284) = 0;
-            *((BYTE*)_CustomizePerformance + 281) = 1;
-            *((BYTE*)_CustomizePerformance + 282) = 0;
-            _CustomizePerformance[68] = 0;
+            _CustomizePerformance->Options.bDelayUpdate = 0;
+            _CustomizePerformance->Options.bFadingIn = 1;
+            _CustomizePerformance->Options.bFadingOut = 0;
+            *(DWORD*)&_CustomizePerformance->Options.fCurFadeTime = 0; // 0.0f
         }
-        (*(void(__thiscall**)(DWORD*, int))(_CustomizePerformance[11] + 64))(_CustomizePerformance + 11, UpgradeLevel + 1); // IconScroller::SetInitialPos
+        (*(void(__thiscall**)(IconScroller*, int))((BYTE*)_CustomizePerformance->Options.vtable + 64))(&_CustomizePerformance->Options, UpgradeLevel + 1); // IconScroller::SetInitialPos
     }
-    (*(void(__thiscall**)(DWORD*))(*_CustomizePerformance + 12))(_CustomizePerformance);
-    v34 = (DWORD*)PartList[0];
-    for (i = -1; (DWORD*)PartList[0] != PartList; v34 = (DWORD*)PartList[0])
-    {
-        v35 = *v34;
-        v36 = v34;
-        v37 = (DWORD*)v34[1];
-        *v37 = v35;
-        *(DWORD*)(v35 + 4) = (DWORD)v37;
-        if (v36 != (DWORD*)4)
-            (*(void(__thiscall**)(DWORD*, int)) * (v36 - 1))(v36 - 1, 1);
-    }
+    (*(void(__thiscall**)(CustomizePerformance*))((BYTE*)_CustomizePerformance->vtable + 12))(_CustomizePerformance);
+    PartList.DeleteAllElements(); // same as the game's ~bTList<SelectablePart> (0x7B3F00)
 }

@@ -25,6 +25,9 @@
 #define _CarPartTypeNameHashTable 0x9B09C4
 #define _CarPartPartsTable 0x9B09CC
 #define _CarPartModelsTable 0x9B09D0
+// Typed accessors for game singletons at fixed addresses
+#define gCarCustomizeManager ((CarCustomizeManager*)_gCarCustomizeManager)
+#define gCarPartDB ((CarPartDatabase*)_CarPartDB)
 #define g_pCustomizeMainPkg 0x905EA4
 #define g_pCustomizePartsPkg 0x905EB0
 #define g_pCustomizePerfPkg 0x905EB4
@@ -46,6 +49,7 @@
 #define g_bCustomizeInBackRoom 0x91D3D0
 #define CustomizeDecals_CurrentDecalLocation 0x905ED8
 #define TheFEMarkerManager 0x91D928
+#define gFEMarkerManager ((FEMarkerManager*)TheFEMarkerManager)
 #define _RealTimer 0x925B14
 #define _RealTimeElapsedFrame 0x9259BC
 #define _TheGameFlowManager 0x925E90
@@ -53,7 +57,6 @@
 #define _CustomizePaintDatum_vtable 0x8B7580
 #define _IsCollectorsEdition 0x8F8718
 #define _UnlockAllThings 0x926124
-#define _ShowAllCarsInFE 0x926127
 #define _ShowAllPresetsInFE 0x926129
 #define _TweakKitWheelOffsetFront 0x9B0960
 #define _TweakKitWheelOffsetRear 0x9B0964
@@ -91,6 +94,37 @@
 #define _gTWEAKER_NISLightIntensity 0x903548
 #define _ShaperLightsCharacters 0x8F2F10
 #define _ShaperLightsCharactersBackup 0x8F2FB0
+#define _ShaperLightsBackRoom 0x8F2B50
+#define _ShaperLightsCarLot 0x8F2BF0
+#define _ShaperLightsCShop 0x8F2C90
+#define _ShaperLightsQRace 0x8F2D30
+#define _ShaperLightsSafehouse 0x8F2DD0
+#define _ShaperLightsCarsInGame 0x8F2E70
+#define _DrawCarShadow 0x903328
+#define _EnableEnvMap 0x8F9334
+#define _ForceCarLOD 0x903384
+#define _ForceTireLOD 0x903388
+#define _AlphaWritesEnabled 0x903310
+#define _NISRaceDriverVisible 0x90330C
+#define _NISCopCarDriverVisible 0x9B0920
+#define _NISCopCarDoorOpenAmount 0x9AE8A0
+#define _NISCopCarDoorClosedMarkers 0x9B2800
+#define _NISCopCarDoorOpenMarkers 0x9B2AF0
+#define _PrintQueryLightMat 0x9B0940
+#define _PrintLightQuery 0x916008
+#define _WorldTimeElapsed 0x925970
+#define _eFrameCounter 0x982B78
+#define _eMathIdentityMatrix 0x987AB0
+#define _hack_man_matrix 0x987FC0
+#define _CarScaleMatrix 0x9B34B0
+#define _LeftTireRotateZMatrix 0x9B3600
+#define _LeftTireMirrorMatrix 0x9B0BF0
+#define _FaceCos 0x9B0994
+#define _CarBodyLodSwapSize 0x8B2EBC
+#define _TrafficCarBodyLodSwapSize 0x8B2ED0
+#define _CarTwoPlayerLODFactor 0x8B2EE8
+#define _DisableEnvMapSize 0x8B2EE4
+#define _eViews 0x9195E0
 #define _Lightslot 0x90354C
 #define _feposoff 0x9053C0
 #define _pi 0x9B27E0
@@ -303,7 +337,10 @@ struct MainSection
 	bool ForceLODA;
 	int EngineType;
 	bool ScaleBrakesWithRims;
+	bool RotatingBrakeDiscs;
 	bool ListAttachmentsUnderParts;
+	bool NISCar;
+	bool UseDamageSlotsForCustomization;
 };
 
 struct TextureSection
@@ -1177,9 +1214,9 @@ std::vector<PaintGroup> PaintGroups;
 
 int AvailablePaintGroups[MaximumPaintBrandCount];
 
-DWORD *Showcase_FromColor[MaximumPaintBrandCount]; // 0x9B9E3C (only has 3 spaces)
+SelectablePart* Showcase_FromColor[MaximumPaintBrandCount]; // 0x9B9E3C (only has 3 spaces)
 DWORD SelectedPaints[MaximumPaintBrandCount]; // CustomizePaint[112]
-DWORD* SelectedPaintParts[MaximumPaintBrandCount]; // CustomizePaint[181]
+SelectablePart* SelectedPaintParts[MaximumPaintBrandCount]; // CustomizePaint[181]
 
 float CarSelectTireSteerAngle_Backup;
 

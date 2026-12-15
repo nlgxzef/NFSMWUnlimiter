@@ -3,32 +3,13 @@
 #include "stdio.h"
 #include "InGameFunctions.h"
 
-#pragma pack(push, 1)
-struct FrontEndRenderingCar : bTNode<FrontEndRenderingCar>
-{
-    /* 0x0008 */ DWORD mRideInfo[0xC4];
-    /* 0x0318 */ DWORD* RenderInfo;
-    /* 0x031C */ int ViewID;
-    /* 0x0320 */ bVector3 Position;
-    /* 0x0330 */ bMatrix4 BodyMatrix;
-    /* 0x0370 */ bMatrix4 TireMatrices[4];
-    /* 0x0470 */ bMatrix4 BrakeMatrices[4];
-    /* 0x0570 */ DWORD* OverrideModel;
-    /* 0x0574 */ int Visible;
-    /* 0x0578 */ int nPasses;
-    /* 0x057C */ int Reflection;
-    /* 0x0580 */ int LightsOn;
-    /* 0x0584 */ int CopLightsOn;
-    /* 0x0588 */ float ExtraPitch;
-    /* 0x058C */ BYTE padding[4];
-}; /* size: 0x0590 */
-#pragma pack(pop)
+#include "FrontEndRenderingCarStruct.h"
 
 bool __fastcall FrontEndRenderingCar_LookupWheelPosition(FrontEndRenderingCar* _car, void* EDX_Unused, unsigned int index, bVector4 *position)
 {
-    DWORD* _CarRenderInfo; // eax
-    DWORD* TheRideInfo;
-    DWORD* BodyKitCarPart;
+    CarRenderInfo* _CarRenderInfo; // eax
+    RideInfo* TheRideInfo;
+    CarPart* BodyKitCarPart;
     float* AttrPtr; // eax
     float FECompression = 0; // st7
     float ExtraPitch = 0; // st7
@@ -38,7 +19,7 @@ bool __fastcall FrontEndRenderingCar_LookupWheelPosition(FrontEndRenderingCar* _
         return 0;
 
     // Write tire offsets
-    Attrib_Gen_ecar_LayoutStruct* eCarAttributes = (Attrib_Gen_ecar_LayoutStruct*)_CarRenderInfo[1517];
+    Attrib_Gen_ecar_LayoutStruct* eCarAttributes = _CarRenderInfo->mAttributes.GetLayout();
     bVector4 TireOffsets = eCarAttributes->TireOffsets[index];
     position->x = TireOffsets.x; // x
     position->y = TireOffsets.y; // y
@@ -46,13 +27,13 @@ bool __fastcall FrontEndRenderingCar_LookupWheelPosition(FrontEndRenderingCar* _
     position->w = TireOffsets.w; // w
     
     // Handle FECompressions
-    AttrPtr = (float*)Attrib_Instance_GetAttributePointer((DWORD*)(_CarRenderInfo + 1515), 0x8D5BEB72, index >> 1); // FECompressions
+    AttrPtr = (float*)Attrib_Instance_GetAttributePointer(&_CarRenderInfo->mAttributes, 0x8D5BEB72, index >> 1); // FECompressions
     if (!AttrPtr)
         AttrPtr = (float*)Attrib_DefaultDataArea(4);
     FECompression = *AttrPtr;
 
     // Get value from custom attribute
-    TheRideInfo = (DWORD*)_CarRenderInfo[33]; // CarRenderInfo->pRideInfo
+    TheRideInfo = _CarRenderInfo->pRideInfo;
     if (TheRideInfo)
     {
         BodyKitCarPart = RideInfo_GetPart(TheRideInfo, CARSLOTID_BODY); // BODY_KIT
@@ -68,7 +49,7 @@ bool __fastcall FrontEndRenderingCar_LookupWheelPosition(FrontEndRenderingCar* _
 
     
     // Handle ExtraPitch
-    AttrPtr = (float*)Attrib_Instance_GetAttributePointer((DWORD*)(_CarRenderInfo + 1515), 0xE95257C2, 0); // ExtraPitch
+    AttrPtr = (float*)Attrib_Instance_GetAttributePointer(&_CarRenderInfo->mAttributes, 0xE95257C2, 0); // ExtraPitch
     if (!AttrPtr)
         AttrPtr = (float*)Attrib_DefaultDataArea(4);
     ExtraPitch = *AttrPtr;
@@ -92,9 +73,9 @@ bool __fastcall FrontEndRenderingCar_LookupWheelPosition(FrontEndRenderingCar* _
 
 bool __fastcall FrontEndRenderingCar_LookupWheelRadius(FrontEndRenderingCar* _car, void* EDX_Unused, unsigned int index, bVector4* position)
 {
-    DWORD* _CarRenderInfo; // eax
-    DWORD* TheRideInfo;
-    DWORD* BodyKitCarPart;
+    CarRenderInfo* _CarRenderInfo; // eax
+    RideInfo* TheRideInfo;
+    CarPart* BodyKitCarPart;
     float Radius = 0; // st7
 
     _CarRenderInfo = _car->RenderInfo;
@@ -102,12 +83,12 @@ bool __fastcall FrontEndRenderingCar_LookupWheelRadius(FrontEndRenderingCar* _ca
         return 0;
 
     // Write tire offsets
-    Attrib_Gen_ecar_LayoutStruct* eCarAttributes = (Attrib_Gen_ecar_LayoutStruct*)_CarRenderInfo[1517];
+    Attrib_Gen_ecar_LayoutStruct* eCarAttributes = _CarRenderInfo->mAttributes.GetLayout();
     bVector4 TireOffsets = eCarAttributes->TireOffsets[index];
     Radius = TireOffsets.w;
 
     // Get value from custom attribute
-    TheRideInfo = (DWORD*)_CarRenderInfo[33]; // CarRenderInfo->pRideInfo
+    TheRideInfo = _CarRenderInfo->pRideInfo;
     if (TheRideInfo)
     {
         BodyKitCarPart = RideInfo_GetPart(TheRideInfo, CARSLOTID_BODY); // BODY_KIT

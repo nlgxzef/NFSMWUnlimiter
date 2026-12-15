@@ -3,11 +3,12 @@
 #include "stdio.h"
 #include "InGameFunctions.h"
 
-void(__thiscall* UIQRCarSelect_RefreshHeader_Game)(DWORD*) = (void(__thiscall*)(DWORD*))0x7ADA50;
+void(__thiscall* UIQRCarSelect_RefreshHeader_Game)(UIQRCarSelect*) = (void(__thiscall*)(UIQRCarSelect*))0x7ADA50;
+void(__thiscall* UIQRCarSelect_UpdateSliders_Game)(UIQRCarSelect*) = (void(__thiscall*)(UIQRCarSelect*))0x7AD7D0;
 
-unsigned int __fastcall UIQRCarSelect_GetBonusUnlockText(DWORD* UIQRCarSelect, void* EDX_Unused, DWORD* FECarRecord)
+unsigned int __fastcall UIQRCarSelect_GetBonusUnlockText(UIQRCarSelect* carSelect, void* EDX_Unused, FECarRecord* carRecord)
 {
-    unsigned int PresetHash = FECarRecord[0];
+    unsigned int PresetHash = GetOriginalCarHandle(carRecord->Handle); // Unlimiter stable cars are renumbered
 
 	char* PresetName;
 	DWORD CustomUnlockStringHash;
@@ -72,12 +73,14 @@ unsigned int __fastcall UIQRCarSelect_GetBonusUnlockText(DWORD* UIQRCarSelect, v
 	}
 	// If not found, check in game function
 _InGameFunction:
-	return UIQRCarSelect_GetBonusUnlockText_Game(UIQRCarSelect, FECarRecord);
+	FECarRecord PresetRecord = *carRecord; // The game's function checks the preset handle
+	PresetRecord.Handle = PresetHash;
+	return UIQRCarSelect_GetBonusUnlockText_Game(carSelect, &PresetRecord);
 }
 
-int __fastcall UIQRCarSelect_GetBonusUnlockBinNumber(DWORD* UIQRCarSelect, void* EDX_Unused, DWORD* FECarRecord)
+int __fastcall UIQRCarSelect_GetBonusUnlockBinNumber(UIQRCarSelect* carSelect, void* EDX_Unused, FECarRecord* carRecord)
 {
-    unsigned int PresetHash = FECarRecord[0];
+    unsigned int PresetHash = GetOriginalCarHandle(carRecord->Handle); // Unlimiter stable cars are renumbered
     char* PresetName;
 
     int NumberOfBonusCars = BonusCars.size();
@@ -99,44 +102,63 @@ int __fastcall UIQRCarSelect_GetBonusUnlockBinNumber(DWORD* UIQRCarSelect, void*
         }
     }
 
-    return UIQRCarSelect_GetBonusUnlockBinNumber_Game(UIQRCarSelect, FECarRecord);
+    FECarRecord PresetRecord = *carRecord; // The game's function checks the preset handle
+    PresetRecord.Handle = PresetHash;
+    return UIQRCarSelect_GetBonusUnlockBinNumber_Game(carSelect, &PresetRecord);
 }
 
-void __fastcall UIQRCarSelect_RefreshCarList(DWORD* UIQRCarSelect, void* EDX_Unused)
+// Group of a car in the Unlimiter stable, or -1 for any other car
+int GetUnlimiterStableCarGroup(FECarRecord* car)
 {
-	DWORD* ListHead = (DWORD*)UIQRCarSelect[11]; // FilteredCarsList[0]
-	DWORD* ListItem = UIQRCarSelect + 11; // FilteredCarsList
-	DWORD* ListNext, * ListPrev;
-    DWORD* ASelectableCar;
+    if (!car || !UnlimiterCarStable || car < UnlimiterCarStable->CarTable || car >= UnlimiterCarStable->CarTable + NumFECarRecords) return -1;
+    return UnlimiterStableCarGroups[car - UnlimiterCarStable->CarTable];
+}
 
-    DWORD* FEDatabase = *(DWORD**)_FEDatabase;
+// Car without a model, listed by ListCarsWithoutModel
+bool IsUnlimiterStableCarWithoutModel(FECarRecord* car)
+{
+    return GetUnlimiterStableCarGroup(car) == UnlimiterStableCarGroup_WithoutModel;
+}
+
+// Stock list (StockCarsHook): the groups in order (stock player usable, debug player usable, non player usable, without a model), each as listed by its [StockCars] option.
+// Each group is sorted as the vanilla game does (SortCarsByUnlock). bList::Sort calls this with two cars and keeps their order if it returns nonzero.
+int SortStockCars(SelectableCar* before, SelectableCar* after)
+{
+    FECarRecord* before_car = UnlimiterCarStable->FindCarRecordByHandle(before->mHandle);
+    FECarRecord* after_car = UnlimiterCarStable->FindCarRecordByHandle(after->mHandle);
+    int before_group = before_car ? UnlimiterStableCarGroups[before_car - UnlimiterCarStable->CarTable] : 0;
+    int after_group = after_car ? UnlimiterStableCarGroups[after_car - UnlimiterCarStable->CarTable] : 0;
+
+    if (before_group != after_group) return before_group < after_group;
+    return SortCarsByUnlock(before, after);
+}
+
+void __fastcall UIQRCarSelect_RefreshCarList(UIQRCarSelect* carSelect, void* EDX_Unused)
+{
+	bTList<SelectableCar>& FilteredCarsList = carSelect->FilteredCarsList;
+    SelectableCar* ASelectableCar;
+
+    cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
 	FEPlayerCarDB* stable;
     int unlock_filter;
 
     bool UseBonusCarsHooks = BonusCarsHook && BonusCars.size();
 
-	if (ListHead != UIQRCarSelect + 11)
+	// Free all the cars in the list
+	while (!FilteredCarsList.IsEmpty())
 	{
-		do
-		{
-			ListNext = (DWORD*)*ListHead;
-			ListPrev = (DWORD*)ListHead[1];
-			*ListPrev = *ListHead;
-			ListNext[1] = (DWORD)ListPrev;
-			j_free(ListHead);
-			ListHead = (DWORD*)*ListItem;
-		} while ((DWORD*)*ListItem != ListItem);
+		j_free(FilteredCarsList.RemoveHead());
 	}
 
-	int filter = UIQRCarSelect[107]; // Filter
+	int filter = carSelect->filter;
 
 	if ((filter & FEPlayerCarDBFilterBits::FE_CAR_FILTER_LIST_BONUS) != 0 && !UseBonusCarsHooks)
 	{
-		UIQRCarSelect_RefreshBonusCarList(UIQRCarSelect);
+		UIQRCarSelect_RefreshBonusCarList(carSelect);
 	}
 	else
 	{
-        int iPlayerNum = UIQRCarSelect[106];
+        int iPlayerNum = carSelect->iPlayerNum;
         int CarIndex = 0;
         if (iPlayerNum > 1)
         {
@@ -144,14 +166,13 @@ void __fastcall UIQRCarSelect_RefreshCarList(DWORD* UIQRCarSelect, void* EDX_Unu
         }
         else
         {
-			DWORD* UserProfile = (DWORD*)FEDatabase[4 + iPlayerNum];
-            stable = (FEPlayerCarDB*)(UserProfile + 261); //&FEDatabase->CurrentUserProfiles[iPlayerNum]->PlayersCarStable;
+            stable = FEDatabase->CurrentUserProfiles[iPlayerNum]->GetPlayersCarStable();
 
             // Use the stable we created at boot for stock cars instead
             if (StockCarsHook && ((filter & FEPlayerCarDBFilterBits::FE_CAR_FILTER_LIST_STOCK) != 0)) stable = UnlimiterCarStable;
         }
 
-        int FEGameMode = FEDatabase[0x12C/4];//FEDatabase->FEGameMode;
+        int FEGameMode = FEDatabase->FEGameMode;
 
         if ((FEGameMode & eFEGameModes::eFE_GAME_MODE_CAREER) != 0)
         {
@@ -173,32 +194,33 @@ void __fastcall UIQRCarSelect_RefreshCarList(DWORD* UIQRCarSelect, void* EDX_Unu
                 unlock_filter = 7;
             }
         }
-        do
+        if (stable) do // no stable for iPlayerNum > 1
         {
             FECarRecord* record = stable->GetCarByIndex(CarIndex);
             if (record->Handle != -1)
             {
                 if (record->MatchesFilter(filter))
                 {
-                    bool IsCarUnlocked = 1; // UnlockSystem_IsCarUnlocked(unlock_filter, record->Handle, iPlayerNum);
-                    *(bool*)_UnlockAllThings = 1;
-                    if (!GetMikeMannBuild() || IsValidMikeMannCar((DWORD*)record, filter))
+                    bool IsCarUnlocked = UnlockSystem_IsCarUnlocked(unlock_filter, record->Handle, iPlayerNum);
+                    int Group = GetUnlimiterStableCarGroup(record);
+                    if (Group >= 0)
                     {
-                        ASelectableCar = (DWORD*)j_malloc(0x10);
+                        if (StockCarsListOptions[Group] == 2) IsCarUnlocked = true; // Listed unlocked
+                        else if (Group == UnlimiterStableCarGroup_WithoutModel) IsCarUnlocked = false; // Crash guard: the game can't create a vehicle for them
+                    }
+                    if (!GetMikeMannBuild() || IsValidMikeMannCar(record, filter))
+                    {
+                        ASelectableCar = (SelectableCar*)j_malloc(sizeof(SelectableCar));
                         if (ASelectableCar)
                         {
-                            ASelectableCar[2] = record->Handle;
-                            *((BYTE*)ASelectableCar + 12) = !IsCarUnlocked;
+                            ASelectableCar->mHandle = record->Handle;
+                            ASelectableCar->bLocked = !IsCarUnlocked;
                         }
                         else
                         {
                             ASelectableCar = 0;
                         }
-                        ListPrev = (DWORD*)ListItem[1];
-                        *ListPrev = (DWORD)ASelectableCar;
-                        ListItem[1] = (DWORD)ASelectableCar;
-                        ASelectableCar[1] = (DWORD)ListPrev;
-                        *ASelectableCar = (DWORD)ListItem;
+                        FilteredCarsList.AddTail(ASelectableCar);
                     }
                 }
             }
@@ -210,18 +232,19 @@ void __fastcall UIQRCarSelect_RefreshCarList(DWORD* UIQRCarSelect, void* EDX_Unu
         case FEPlayerCarDBFilterBits::FE_CAR_FILTER_LIST_CAREER:
         case FEPlayerCarDBFilterBits::FE_CAR_FILTER_LIST_PRESET:
             Sort:
-            bTList_AllocationHeader_Sort(ListItem, SortCarsByUnlock);
+            bTList_AllocationHeader_Sort(&FilteredCarsList, SortCarsByUnlock);
             break;
         case FEPlayerCarDBFilterBits::FE_CAR_FILTER_LIST_STOCK:
-            if (!StockCarsHook) goto Sort;
-			break;
+            if (stable != UnlimiterCarStable) goto Sort;
+            bTList_AllocationHeader_Sort(&FilteredCarsList, SortStockCars);
+            break;
         case FEPlayerCarDBFilterBits::FE_CAR_FILTER_LIST_BONUS:
             if (!UseBonusCarsHooks) goto Sort;
             break;
         default:
             break;
         }
-        UIQRCarSelect_SetupForPlayer(UIQRCarSelect, iPlayerNum);
+        UIQRCarSelect_SetupForPlayer(carSelect, iPlayerNum);
 	}
 }
 
@@ -239,16 +262,111 @@ struct Performance
     }
 };
 
-void __fastcall UIQRCarSelect_UpdateSliders(DWORD* UIQRCarSelect, void* EDX_Unused)
+// UIQRBrief::Setup (Quick Play) picks a random car from the profile's stock cars, which are in the Unlimiter stable with StockCarsHook.
+// Only the cars the vanilla game lists are used; any other slot comes back empty (Handle -1) so it's skipped.
+FECarRecord* __fastcall UIQRBrief_Setup_GetCarByIndex(FEPlayerCarDB* stable, void* EDX_Unused, int CarIndex)
 {
-    // todo: later
+    static FECarRecord EmptyRecord = { (unsigned int)-1 };
+
+    if (!UnlimiterCarStable) return stable->GetCarByIndex(CarIndex);
+    FECarRecord* car = UnlimiterCarStable->GetCarByIndex(CarIndex);
+    unsigned __int8 Group = UnlimiterStableCarGroups[CarIndex];
+    if (!StockCarsListOptions[Group] || Group == UnlimiterStableCarGroup_WithoutModel) return &EmptyRecord; // Not listed, or can't be raced
+    // With ListStockCars = 0, the other listed groups are used
+    if (StockCarsListOptions[UnlimiterStableCarGroup_StockPlayerUsable] && Group != UnlimiterStableCarGroup_StockPlayerUsable) return &EmptyRecord;
+    return car;
 }
 
-void __fastcall UIQRCarSelect_SetListNameAndTexture(DWORD* UIQRCarSelect, void* EDX_Unused)
+// Failsafe for selected cars that aren't listed anymore (a [StockCars] list option was turned off after choosing one)
+bool IsSelectedCarAvailable(FEPlayerCarDB* ProfileStable, unsigned int Handle)
+{
+    if (Handle == 0x12345678) return true; // Career start car
+    if (ProfileStable && ProfileStable->FindCarRecordByHandle(Handle)) return true; // Profile cars are handled by the game
+    if (!UnlimiterCarStable) return false;
+    FECarRecord* car = UnlimiterCarStable->FindCarRecordByHandle(Handle);
+    int Group = GetUnlimiterStableCarGroup(car);
+    return Group >= 0 && StockCarsListOptions[Group] != 0;
+}
+
+// First car of the Stock list: the first listed group, unlocked cars first
+unsigned int GetFirstAvailableStockCar(int UnlockFilter, int PlayerNum)
+{
+    if (!UnlimiterCarStable) return 0;
+    for (int Pass = 0; Pass < 2; Pass++)
+    {
+        for (int Group = 0; Group < UnlimiterStableCarGroup_Count; Group++)
+        {
+            if (!StockCarsListOptions[Group]) continue;
+            for (int i = 0; i < NumFECarRecords; i++)
+            {
+                FECarRecord* car = UnlimiterCarStable->GetCarByIndex(i);
+                if (!car || car->Handle == -1 || car->Handle == 0x12345678 || UnlimiterStableCarGroups[i] != Group) continue;
+                if (Pass == 0 && (Group == UnlimiterStableCarGroup_WithoutModel && StockCarsListOptions[Group] == 1)) continue; // Locked
+                if (Pass == 0 && StockCarsListOptions[Group] != 2 && !UnlockSystem_IsCarUnlocked(UnlockFilter, car->Handle, PlayerNum)) continue;
+                return car->Handle;
+            }
+        }
+    }
+    return 0;
+}
+
+void ValidateSelectedCars()
+{
+    cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
+    if (!StockCarsHook || !UnlimiterCarStable || !FEDatabase) return;
+
+    // Quick Race: every race type has its own selected cars for both players
+    for (int p = 0; p < 2; p++)
+    {
+        UserProfile* Profile = FEDatabase->CurrentUserProfiles[p];
+        FEPlayerCarDB* ProfileStable = Profile ? Profile->GetPlayersCarStable() : nullptr;
+        unsigned int FirstCar = 0;
+
+        for (int r = 0; r < 11; r++)
+        {
+            unsigned int& SelectedCar = FEDatabase->TheQuickRaceSettings[r].SelectedCar[p];
+            if (IsSelectedCarAvailable(ProfileStable, SelectedCar)) continue;
+            if (!FirstCar) FirstCar = GetFirstAvailableStockCar(1, p);
+            if (FirstCar) SelectedCar = FirstCar;
+        }
+    }
+
+    // Career
+    UserProfile* Profile = FEDatabase->CurrentUserProfiles[0];
+    if (!Profile) return;
+    FEPlayerCarDB* ProfileStable = Profile->GetPlayersCarStable();
+    unsigned int& CurrentCar = Profile->TheCareerSettings.CurrentCar;
+    if (IsSelectedCarAvailable(ProfileStable, CurrentCar)) return;
+
+    for (int i = 0; i < NumFECarRecords; i++) // First career car, if the career has started
+    {
+        FECarRecord* car = ProfileStable->GetCarByIndex(i);
+        if (car && car->Handle != -1 && car->MatchesFilter(0xF0002))
+        {
+            CurrentCar = car->Handle;
+            return;
+        }
+    }
+    CurrentCar = cFrontendDatabase_GetDefaultCar(FEDatabase); // Not started yet: the default car the game gives a new profile
+}
+
+void __fastcall UIQRCarSelect_Setup_Hook(UIQRCarSelect* carSelect, void* EDX_Unused)
+{
+    ValidateSelectedCars();
+    UIQRCarSelect_Setup(carSelect);
+}
+
+void __fastcall UIQRCarSelect_UpdateSliders(UIQRCarSelect* carSelect, void* EDX_Unused)
+{
+    // The game's function finds Unlimiter stable cars through the hooked FEPlayerCarDB::GetCarRecordByHandle
+    UIQRCarSelect_UpdateSliders_Game(carSelect);
+}
+
+void __fastcall UIQRCarSelect_SetListNameAndTexture(UIQRCarSelect* carSelect, void* EDX_Unused)
 {
     DWORD NameHash, TextureHash;
 
-    switch ((WORD)UIQRCarSelect[107])
+    switch ((WORD)carSelect->filter)
     {
     case FEPlayerCarDBFilterBits::FE_CAR_FILTER_LIST_STOCK: // Stock
         NameHash = CT_bStringHash("CARLIST_STOCK");
@@ -256,7 +374,7 @@ void __fastcall UIQRCarSelect_SetListNameAndTexture(DWORD* UIQRCarSelect, void* 
         break;
     case FEPlayerCarDBFilterBits::FE_CAR_FILTER_LIST_CAREER: // Career
         NameHash = CT_bStringHash("CARLIST_CAREER");
-        TextureHash = CT_bStringHash("CARBUCKET_CAREER");
+        TextureHash = CT_bStringHash("MAIN_ICON_CAREER");
         break;
     case FEPlayerCarDBFilterBits::FE_CAR_FILTER_LIST_QUICK_RACE: // My Cars
         NameHash = CT_bStringHash("CARLIST_QUICKRACE");
@@ -280,24 +398,24 @@ void __fastcall UIQRCarSelect_SetListNameAndTexture(DWORD* UIQRCarSelect, void* 
         break;
     }
 
-    char const* PackageFilename = (char const*)UIQRCarSelect[4];
+    char const* PackageFilename = carSelect->PackageFilename;
 
     FEngSetLanguageHash(PackageFilename, 0xAA9834BC, NameHash);
-    DWORD* Image = FEngFindImage(PackageFilename, 0xE3B271B8);
+    FEImage* Image = FEngFindImage(PackageFilename, 0xE3B271B8);
     FEngSetTextureHash_obj(Image, TextureHash);
 }
 
-void __fastcall UIQRCarSelect_RefreshHeader(DWORD* UIQRCarSelect, void* EDX_Unused)
+void __fastcall UIQRCarSelect_RefreshHeader(UIQRCarSelect* carSelect, void* EDX_Unused)
 {
-    UIQRCarSelect_UpdateSliders(UIQRCarSelect, EDX_Unused);
-    UIQRCarSelect_SetListNameAndTexture(UIQRCarSelect, EDX_Unused);
+    UIQRCarSelect_UpdateSliders(carSelect, EDX_Unused);
+    UIQRCarSelect_SetListNameAndTexture(carSelect, EDX_Unused);
 
-    DWORD* FEDatabase = *(DWORD**)_FEDatabase;
-    int FEGameMode = FEDatabase[0x12C / 4]; //FEDatabase->FEGameMode;
+    cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
+    int FEGameMode = FEDatabase->FEGameMode;
     char buf[128];
-    DWORD Attrib[5];
+    Attrib_Instance Attrib; // Attrib::Gen::frontend
 
-    char const* PackageFilename = (char const*)UIQRCarSelect[4];
+    char const* PackageFilename = carSelect->PackageFilename;
 
     if ((FEGameMode & 0x8000) != 0 || (FEGameMode & 1) == 0) // eFE_GAME_MODE_CAR_LOT or not eFE_GAME_MODE_CAREER (disabled for fun)
     {
@@ -307,14 +425,14 @@ void __fastcall UIQRCarSelect_RefreshHeader(DWORD* UIQRCarSelect, void* EDX_Unus
 
     FEngSetScript(PackageFilename, 0xD0F7C7CC, CT_bStringHash("HIDE"), 1);
 
-    DWORD* pSelectedCar = (DWORD*)UIQRCarSelect[13];
-    int filter = (WORD)UIQRCarSelect[107]; // Filter
+    SelectableCar* pSelectedCar = carSelect->pSelectedCar;
+    int filter = (WORD)carSelect->filter;
     FEPlayerCarDB* stable = 0;
 
-    int iPlayerNum = UIQRCarSelect[106];
-    DWORD* UserProfile = (DWORD*)FEDatabase[4 + iPlayerNum];
+    int iPlayerNum = carSelect->iPlayerNum;
+    UserProfile* TheUserProfile = iPlayerNum <= 1 ? FEDatabase->CurrentUserProfiles[iPlayerNum] : 0;
 
-    if (!pSelectedCar || *(BYTE*)(pSelectedCar + 12)) // pSelectedCar->bLocked
+    if (!pSelectedCar || pSelectedCar->bLocked)
     {
         FEngSetInvisible(FEngFindObject(PackageFilename, CT_bStringHash("ACCEPT_GROUP")));
     }
@@ -330,32 +448,38 @@ void __fastcall UIQRCarSelect_RefreshHeader(DWORD* UIQRCarSelect, void* EDX_Unus
         FEngSetVisible(FEngFindObject(PackageFilename, CT_bStringHash("ACCEPT_GROUP")));
         cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, 0x7C4583DC, PackageFilename, 0);
 
-        int SelCarPos = bList_TraversebList(UIQRCarSelect + 11, pSelectedCar);
+        int SelCarPos = bList_TraversebList(&carSelect->FilteredCarsList, pSelectedCar);
         FEPrintf(PackageFilename, CT_bStringHash("NUMBER"), "%d", SelCarPos);
-        int NumCars = bList_TraversebList(UIQRCarSelect + 11, 0);
+        int NumCars = bList_TraversebList(&carSelect->FilteredCarsList, 0);
         FEPrintf(PackageFilename, CT_bStringHash("NUMBER_OF"), "%d", NumCars);
 
 
         if (iPlayerNum > 1) stable = 0;
         else
         {
-            stable = (FEPlayerCarDB*)(UserProfile + 261); //&FEDatabase->CurrentUserProfiles[iPlayerNum]->PlayersCarStable;
+            stable = TheUserProfile->GetPlayersCarStable();
         }
 
         // Use the stable we created at boot for stock cars instead
         if (StockCarsHook && ((filter & FEPlayerCarDBFilterBits::FE_CAR_FILTER_LIST_STOCK) != 0)) stable = UnlimiterCarStable;
 
-        FECarRecord* CarRecordByHandle = stable->GetCarRecordByHandle(((BYTE*)pSelectedCar)[8]);
+        FECarRecord* CarRecordByHandle = stable ? stable->GetCarRecordByHandle(pSelectedCar->mHandle) : 0;
 
-        if (CarRecordByHandle && ((BYTE*)pSelectedCar)[12]) // pSelectedCar->bLocked
+        if (CarRecordByHandle && pSelectedCar->bLocked)
         {
             FEngSetScript(PackageFilename, 0xD0F7C7CC, CT_bStringHash("SHOW"), 1);
-            if (CarRecordByHandle->MatchesFilter(0xF0008))
+            if (IsUnlimiterStableCarWithoutModel(CarRecordByHandle))
             {
-                DWORD BonusUnlockText = UIQRCarSelect_GetBonusUnlockText(UIQRCarSelect, EDX_Unused, (DWORD*)CarRecordByHandle);
+                // Locked by ListCarsWithoutModel = 1
+                DWORD NoModelText = CT_bStringHash("NOT_APPLICABLE");
+                FEngSetLanguageHash(PackageFilename, 0x2D25B2C4, NoModelText);
+            }
+            else if (CarRecordByHandle->MatchesFilter(0xF0008))
+            {
+                DWORD BonusUnlockText = UIQRCarSelect_GetBonusUnlockText(carSelect, EDX_Unused, CarRecordByHandle);
                 if (BonusUnlockText == CT_bStringHash("CARLOT_UNLOCK_MSG_01"))
                 {
-                    int BonusUnlockBinNumber = UIQRCarSelect_GetBonusUnlockBinNumber(UIQRCarSelect, EDX_Unused, (DWORD*)CarRecordByHandle);
+                    int BonusUnlockBinNumber = UIQRCarSelect_GetBonusUnlockBinNumber(carSelect, EDX_Unused, CarRecordByHandle);
                     FEngSNPrintf(buf, 128, "blacklist_rival_%02d_aka", BonusUnlockBinNumber);
                     char* rivalname = GetLocalizedString(FEHashUpper(buf));
                     char* unlockmsg = GetLocalizedString(CT_bStringHash("CARLOT_UNLOCK_MSG_01"));
@@ -368,29 +492,39 @@ void __fastcall UIQRCarSelect_RefreshHeader(DWORD* UIQRCarSelect, void* EDX_Unus
             }
             else
             {
-                Attrib_Gen_frontend_frontend(Attrib, CarRecordByHandle->FEKey, 0, 0);
-                int UnlockedAt = *(unsigned __int8*)(Attrib[2] + 89) + 1; // UnlockedAt??
+                Attrib_Gen_frontend_frontend(&Attrib, CarRecordByHandle->FEKey, 0, 0);
+                int UnlockedAt = *((unsigned __int8*)Attrib.mLayoutPtr + 89) + 1; // UnlockedAt?? (frontend layout +0x59)
                 //v76 = 0;
                 FEngSNPrintf(buf, 128, "blacklist_rival_%02d_aka", UnlockedAt);
                 char* rivalname = GetLocalizedString(FEHashUpper(buf));
                 char* unlockmsg = GetLocalizedString(CT_bStringHash("CARLOT_UNLOCK_MSG_01"));
                 FEPrintf(PackageFilename, 0x2D25B2C4, unlockmsg, rivalname, UnlockedAt);
                 //v76 = -1;
-                Attrib_Instance_dtInstance(Attrib);
+                Attrib_Instance_dtInstance(&Attrib);
             }
         }
 
-        FEngSetInvisible(FEngFindObject(PackageFilename, 0xD6D32016));
+        if (StockCarsShowDebugName && CarRecordByHandle) // Debug text ("911 Turbo" in the FNG): pvehicle name of the car
+        {
+            FEString* DebugNameObj = (FEString*)FEngFindObject(PackageFilename, 0xD6D32016);
+            if (DebugNameObj)
+            {
+                if (DebugNameObj->string.mulBufferLength < 64) FEWideString_SetLength(&DebugNameObj->string, 64); // Its buffer is 15 characters in the FNG
+                FEPrintf(PackageFilename, 0xD6D32016, "%s", GetCarCollectionName(CarRecordByHandle));
+                FEngSetVisible(DebugNameObj);
+            }
+        }
+        else FEngSetInvisible(FEngFindObject(PackageFilename, 0xD6D32016));
         FEngSetInvisible(FEngFindObject(PackageFilename, 0x79D6E45C));
 
         if (CarRecordByHandle)
         {
         
-            FEngSetTextureHash_obj((DWORD*)UIQRCarSelect[15], CarRecordByHandle->GetManuLogoHash());
-            FEngSetTextureHash_obj((DWORD*)UIQRCarSelect[16], CarRecordByHandle->GetLogoHash());
+            FEngSetTextureHash_obj(carSelect->pManuLogo, CarRecordByHandle->GetManuLogoHash());
+            FEngSetTextureHash_obj(carSelect->pCarBadge, CarRecordByHandle->GetLogoHash());
 
     #ifdef _DEBUG
-            DWORD* CarNameObj = FEngFindObject(PackageFilename, CT_bStringHash("CAR_NAME"));
+            FEObject* CarNameObj = FEngFindObject(PackageFilename, CT_bStringHash("CAR_NAME"));
             FEngSetVisible(CarNameObj);
             FEngSetColor_obj(CarNameObj, 0xFFFFFFFF);
             FEPrintf(PackageFilename, CT_bStringHash("CAR_NAME"), GetLocalizedString(CarRecordByHandle->GetNameHash()));
@@ -399,21 +533,19 @@ void __fastcall UIQRCarSelect_RefreshHeader(DWORD* UIQRCarSelect, void* EDX_Unus
 
         if (CarRecordByHandle && ((FEGameMode & 0x8000) != 0)) // eFEGameModes::eFE_GAME_MODE_CAR_LOT
         {
-            DWORD* CareerSettings = (DWORD*)UserProfile[0xA8 / 4]; // UserProfile->TheCareerSettings
-
-            FEPrintf(PackageFilename, 0x1930B057, "%$d", CareerSettings[3]); // CurrentCash
+            FEPrintf(PackageFilename, 0x1930B057, "%$d", FEDatabase->CurrentUserProfiles[0]->TheCareerSettings.CurrentCash);
 
             FEPrintf(PackageFilename, 0x20C83C31, "%$d", CarRecordByHandle->GetCost());
             FEngSetLanguageHash(PackageFilename, 0xDC18C4D4, 0xA9950B93);
             FEngSetLanguageHash(PackageFilename, 0xB94139F4, 0x7010BBF2);
         }
         if ((FEGameMode & 1) == 0 || (FEGameMode & 0x8000) != 0) // eFEGameModes::eFE_GAME_MODE_CAREER || eFEGameModes::eFE_GAME_MODE_CAR_LOT
-            FEngSetInvisible((DWORD*)UIQRCarSelect[53]); // HeatMeter
+            FEngSetInvisible(carSelect->TheHeatMeter.pMeterGroup); // HeatMeter
         else
-            FEngSetVisible((DWORD*)UIQRCarSelect[53]); // HeatMeter
+            FEngSetVisible(carSelect->TheHeatMeter.pMeterGroup); // HeatMeter
         if (CarRecordByHandle && CarRecordByHandle->CareerHandle == 0xFF)
         {
-            FEngSetInvisible((DWORD*)UIQRCarSelect[53]); // HeatMeter;
+            FEngSetInvisible(carSelect->TheHeatMeter.pMeterGroup); // HeatMeter;
         }
         else if (CarRecordByHandle)
         {
@@ -421,10 +553,10 @@ void __fastcall UIQRCarSelect_RefreshHeader(DWORD* UIQRCarSelect, void* EDX_Unus
             FEngSetInvisible(FEngFindObject(PackageFilename, 0xE998FE99));
 
             FECareerRecord* CareerRecordByHandle = stable->GetCareerRecordByHandle(CarRecordByHandle->CareerHandle);
-            if (FEMarkerManager_GetNumMarkers((DWORD*)TheFEMarkerManager, 20, 0) > 0 // FEMarkerManager::ePossibleMarker::MARKER_ADD_IMPOUND_BOX
+            if (FEMarkerManager_GetNumMarkers(gFEMarkerManager, 20, 0) > 0 // FEMarkerManager::ePossibleMarker::MARKER_ADD_IMPOUND_BOX
                 || *(bool*)CheatCanAddImpoundBox && !CareerRecordByHandle->TheImpoundData.ImpoundedState)
             {
-                int NumMarkers = FEMarkerManager_GetNumMarkers((DWORD*)TheFEMarkerManager, 20, 0); // FEMarkerManager::ePossibleMarker::MARKER_ADD_IMPOUND_BOX
+                int NumMarkers = FEMarkerManager_GetNumMarkers(gFEMarkerManager, 20, 0); // FEMarkerManager::ePossibleMarker::MARKER_ADD_IMPOUND_BOX
                 FEngSetVisible(FEngFindObject(PackageFilename, CT_bStringHash("MARKER_APPEAR")));
                 FEPrintf(PackageFilename, 0x5B875870, "%2d", NumMarkers);
                 FEPrintf(PackageFilename, CT_bStringHash("MARKER_BLOOM"), "%2d", NumMarkers);
@@ -440,10 +572,8 @@ void __fastcall UIQRCarSelect_RefreshHeader(DWORD* UIQRCarSelect, void* EDX_Unus
                 FEngSetLanguageHash(PackageFilename, CT_bStringHash("BOUNTY_HEADER"), CT_bStringHash("CS_RELEASE_HEADER"));
                 FEngSetLanguageHash(PackageFilename, CT_bStringHash("UNSERVED_HEADER"), CT_bStringHash("PLAYER_FUND_HEADER"));
 
-                DWORD* CareerSettings = (DWORD*)UserProfile[0xA8 / 4]; // UserProfile->TheCareerSettings
-
                 FEPrintf(PackageFilename, CT_bStringHash("BOUNTY_DATA"), "%$0.0f", CarRecordByHandle->GetReleaseFromImpoundCost());
-                FEPrintf(PackageFilename, CT_bStringHash("UNSERVED_DATA"), "%$d", CareerSettings[3]); // CurrentCash
+                FEPrintf(PackageFilename, CT_bStringHash("UNSERVED_DATA"), "%$d", FEDatabase->CurrentUserProfiles[0]->TheCareerSettings.CurrentCash);
                 FEngSetInvisible(FEngFindObject(PackageFilename, CT_bStringHash("SHOWCASE_REP")));
             }
             else
@@ -454,13 +584,12 @@ void __fastcall UIQRCarSelect_RefreshHeader(DWORD* UIQRCarSelect, void* EDX_Unus
                     FEngSetLanguageHash(PackageFilename, CT_bStringHash("UNSERVED_HEADER"), CT_bStringHash("PLAYER_FUND_HEADER"));
                     FEngSetLanguageHash(PackageFilename, CT_bStringHash("BOUNTY_DATA"), CT_bStringHash("CS_PENDING"));
 
-                    DWORD* CareerSettings = (DWORD*)UserProfile[0xA8 / 4]; // UserProfile->TheCareerSettings
-                    FEPrintf(PackageFilename, CT_bStringHash("UNSERVED_DATA"), "%$d", CareerSettings[3]); // CurrentCash
+                    FEPrintf(PackageFilename, CT_bStringHash("UNSERVED_DATA"), "%$d", FEDatabase->CurrentUserProfiles[0]->TheCareerSettings.CurrentCash);
                     FEngSetInvisible(FEngFindObject(PackageFilename, CT_bStringHash("SHOWCASE_REP")));
 
-                    if (FEMarkerManager_GetNumMarkers((DWORD*)TheFEMarkerManager, 21, 0) > 0 || *(bool*)CheatReleaseFromImpoundMarker)
+                    if (FEMarkerManager_GetNumMarkers(gFEMarkerManager, 21, 0) > 0 || *(bool*)CheatReleaseFromImpoundMarker)
                     {
-                        int NumMarkers = FEMarkerManager_GetNumMarkers((DWORD*)TheFEMarkerManager, 21, 0);
+                        int NumMarkers = FEMarkerManager_GetNumMarkers(gFEMarkerManager, 21, 0);
                         FEngSetVisible(FEngFindObject(PackageFilename, 0xE998FE99));
                         FEPrintf(PackageFilename, 0xCC59B910, "%2d", NumMarkers);
                         FEPrintf(PackageFilename, CT_bStringHash("MARKER_BLOOM2"), "%2d", NumMarkers);
@@ -485,9 +614,9 @@ void __fastcall UIQRCarSelect_RefreshHeader(DWORD* UIQRCarSelect, void* EDX_Unus
                 }
             }
 
-            CustomizeMeter_SetCurrent((DWORD*)UIQRCarSelect[53], CareerRecordByHandle->GetVehicleHeat());
-            CustomizeMeter_SetPreview((DWORD*)UIQRCarSelect[53], CareerRecordByHandle->GetVehicleHeat());
-            CustomizeMeter_Draw((DWORD*)UIQRCarSelect[53]);
+            CustomizeMeter_SetCurrent(&carSelect->TheHeatMeter, CareerRecordByHandle->GetVehicleHeat());
+            CustomizeMeter_SetPreview(&carSelect->TheHeatMeter, CareerRecordByHandle->GetVehicleHeat());
+            CustomizeMeter_Draw(&carSelect->TheHeatMeter);
         }
     }
     else
@@ -507,19 +636,19 @@ void __fastcall UIQRCarSelect_RefreshHeader(DWORD* UIQRCarSelect, void* EDX_Unus
         GarageMainScreen_DisableCarRendering(GarageMainScreen_GetInstance());
 
         cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, 0x913FA282, PackageFilename, 0);
-        *((BYTE*)UIQRCarSelect + 420) = 0; // bLoadingBarActive
-        *((DWORD*)UIQRCarSelect + 14) = 0; // tLastEventTimer.PackedTime
+        carSelect->bLoadingBarActive = 0;
+        carSelect->tLastEventTimer.PackedTime = 0;
     }
 
 }
 
-void __fastcall UIQRCarSelect_ScrollLists(DWORD* UIQRCarSelect, void *EDX_Unused, int direction)
+void __fastcall UIQRCarSelect_ScrollLists(UIQRCarSelect* carSelect, void *EDX_Unused, int direction)
 {
-    DWORD* FEDatabase = *(DWORD**)_FEDatabase;
-    int FEGameMode = FEDatabase[0x12C / 4]; //FEDatabase->FEGameMode;
+    cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
+    int FEGameMode = FEDatabase->FEGameMode;
 
-	DWORD region = UIQRCarSelect[107] & 0xFFFF0000; // reg
-	DWORD list = (WORD)UIQRCarSelect[107]; // Filter
+	DWORD region = carSelect->filter & 0xFFFF0000; // reg
+	DWORD list = (WORD)carSelect->filter; // Filter
 
     switch (direction)
     {
@@ -533,18 +662,18 @@ void __fastcall UIQRCarSelect_ScrollLists(DWORD* UIQRCarSelect, void *EDX_Unused
         break;
     }
 
-    UIQRCarSelect[107] = region | list;
-    UIQRCarSelect_RefreshCarList(UIQRCarSelect, EDX_Unused);
-    UIQRCarSelect_RefreshHeader(UIQRCarSelect, EDX_Unused);
+    carSelect->filter = region | list;
+    UIQRCarSelect_RefreshCarList(carSelect, EDX_Unused);
+    UIQRCarSelect_RefreshHeader(carSelect, EDX_Unused);
 }
 
-void __fastcall UIQRCarSelect_ScrollRegions(DWORD* UIQRCarSelect, void* EDX_Unused, int direction)
+void __fastcall UIQRCarSelect_ScrollRegions(UIQRCarSelect* carSelect, void* EDX_Unused, int direction)
 {
-    DWORD* FEDatabase = *(DWORD**)_FEDatabase;
-    int FEGameMode = FEDatabase[0x12C / 4]; //FEDatabase->FEGameMode;
+    cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
+    int FEGameMode = FEDatabase->FEGameMode;
 
-    DWORD region = UIQRCarSelect[107] & 0xFFFF0000; // reg
-    DWORD list = (WORD)UIQRCarSelect[107]; // Filter
+    DWORD region = carSelect->filter & 0xFFFF0000; // reg
+    DWORD list = (WORD)carSelect->filter; // Filter
 
     switch (direction)
     {
@@ -560,35 +689,17 @@ void __fastcall UIQRCarSelect_ScrollRegions(DWORD* UIQRCarSelect, void* EDX_Unus
         break;
     }
 
-    UIQRCarSelect[107] = region | list;
-    UIQRCarSelect_RefreshCarList(UIQRCarSelect, EDX_Unused);
-    UIQRCarSelect_RefreshHeader(UIQRCarSelect, EDX_Unused);
+    carSelect->filter = region | list;
+    UIQRCarSelect_RefreshCarList(carSelect, EDX_Unused);
+    UIQRCarSelect_RefreshHeader(carSelect, EDX_Unused);
 }
 
 // Get stable with player number??
-FEPlayerCarDB* __fastcall sub_4061B0_Hook(DWORD* FEDB, void* EDX_Unused, int iPlayerNum)  
+FEPlayerCarDB* __fastcall sub_4061B0_Hook(cFrontendDatabase* FEDB, void* EDX_Unused, int iPlayerNum)  
 {  
     if (StockCarsHook && iPlayerNum < 2)  
         return UnlimiterCarStable;  
     else  
-        return reinterpret_cast<FEPlayerCarDB*(__thiscall*)(DWORD*, int)>(0x4061B0)(FEDB, iPlayerNum);  
+        return reinterpret_cast<FEPlayerCarDB*(__thiscall*)(DWORD*, int)>(0x4061B0)((DWORD*)FEDB, iPlayerNum);  
 }
 
-// Get car record with player number??
-FECarRecord* __fastcall sub_7A1990_Hook(DWORD* FEDB, void *EDX_unused, unsigned int iPlayerNum, unsigned int handle)
-{
-    if (iPlayerNum > 1)
-        return (FECarRecord*)FEPlayerCarDB_GetCarRecordByHandle(0, handle);
-    else
-    {
-		DWORD* UserProfile = (DWORD*)FEDB[iPlayerNum + 4];
-		FEPlayerCarDB* stable = (FEPlayerCarDB*)(UserProfile + 261);
-        FECarRecord* carrec = StockCarsHook ? UnlimiterCarStable->GetCarRecordByHandle(handle) : stable->GetCarRecordByHandle(handle);
-        if (!carrec)
-        {
-            carrec = stable->GetCarRecordByHandle(handle);
-        }
-
-        return carrec;
-    }
-}

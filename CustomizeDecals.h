@@ -1,7 +1,7 @@
 #include "stdio.h"
 #include "InGameFunctions.h"
 
-int __fastcall CustomizeDecals_GetSlotIDFromCategory(DWORD* CustomizeDecals, void* EDX_Unused)
+int __fastcall CustomizeDecals_GetSlotIDFromCategory(CustomizeDecals* _CustomizeDecals, void* EDX_Unused)
 {
     int result; // eax
 
@@ -9,7 +9,7 @@ int __fastcall CustomizeDecals_GetSlotIDFromCategory(DWORD* CustomizeDecals, voi
     {
     case MenuID::Customize_Decals_Windshield:
     default:
-        switch (CustomizeDecals[82])
+        switch (_CustomizeDecals->Category)
         {
         case MenuID::Customize_Decals_Slot1:
         default:
@@ -39,7 +39,7 @@ int __fastcall CustomizeDecals_GetSlotIDFromCategory(DWORD* CustomizeDecals, voi
         }
         break;
     case MenuID::Customize_Decals_RearWindow:
-        switch (CustomizeDecals[82])
+        switch (_CustomizeDecals->Category)
         {
         case MenuID::Customize_Decals_Slot1:
         default:
@@ -69,7 +69,7 @@ int __fastcall CustomizeDecals_GetSlotIDFromCategory(DWORD* CustomizeDecals, voi
         }
         break;
     case MenuID::Customize_Decals_LeftDoor:
-        switch (CustomizeDecals[82])
+        switch (_CustomizeDecals->Category)
         {
         case MenuID::Customize_Decals_Slot1:
         default:
@@ -93,7 +93,7 @@ int __fastcall CustomizeDecals_GetSlotIDFromCategory(DWORD* CustomizeDecals, voi
         }
         break;
     case MenuID::Customize_Decals_RightDoor:
-        switch (CustomizeDecals[82])
+        switch (_CustomizeDecals->Category)
         {
         case MenuID::Customize_Decals_Slot1:
         default:
@@ -117,7 +117,7 @@ int __fastcall CustomizeDecals_GetSlotIDFromCategory(DWORD* CustomizeDecals, voi
         }
         break;
     case MenuID::Customize_Decals_LeftQuarter:
-        switch (CustomizeDecals[82])
+        switch (_CustomizeDecals->Category)
         {
         case MenuID::Customize_Decals_Slot1:
         default:
@@ -147,7 +147,7 @@ int __fastcall CustomizeDecals_GetSlotIDFromCategory(DWORD* CustomizeDecals, voi
         }
         break;
     case MenuID::Customize_Decals_RightQuarter:
-        switch (CustomizeDecals[82])
+        switch (_CustomizeDecals->Category)
         {
         case MenuID::Customize_Decals_Slot1:
         default:
@@ -181,7 +181,7 @@ int __fastcall CustomizeDecals_GetSlotIDFromCategory(DWORD* CustomizeDecals, voi
 }
 
 // 0x7B8556
-void __declspec(naked) GetUnlockHashCodeCave_CustomizeDecals_BuildDecalList()
+void __declspec(naked) CustomizeDecals_BuildDecalList_GetUnlockHashCodeCave()
 {
     _asm
     {

@@ -7,86 +7,82 @@ int CustomizeHUDColor_NumColors = 10;
 int CustomizeHUDColor_ColorStartIndex = 1;
 int CustomizeHUDColor_ColorEndIndex = 10;
 
-int __fastcall CustomizeHUDColor_GetSelectedColorIndex(DWORD* _CustomizeHUDColor, void* EDX_Unused)
+int __fastcall CustomizeHUDColor_GetSelectedColorIndex(CustomizeHUDColor* _CustomizeHUDColor, void* EDX_Unused)
 {
-	DWORD* CurrItem = (DWORD*)_CustomizeHUDColor[113];
-	DWORD* ListItem = (DWORD*)_CustomizeHUDColor[111];
+	HUDColorOption* CurrItem = _CustomizeHUDColor->SelectedColor;
+	HUDColorOption* ListItem = _CustomizeHUDColor->ColorOptions.GetHead();
 	int Index = 1;
 
-	while (ListItem != (DWORD*)_CustomizeHUDColor[112])
+	while (ListItem != _CustomizeHUDColor->ColorOptions.GetTail())
 	{
-		ListItem--; // back to vtable
 		if (CurrItem == ListItem) break; // found
 
-		ListItem = (DWORD*)ListItem[1]; // Next
+		ListItem = (HUDColorOption*)ListItem->GetNext(); // Next
 		Index++;
 	}
 
 	return Index;
 }
 
-DWORD* __fastcall CustomizeHUDColor_GetColorOptionAt(DWORD* _CustomizeHUDColor, void* EDX_Unused, int Index)
+HUDColorOption* __fastcall CustomizeHUDColor_GetColorOptionAt(CustomizeHUDColor* _CustomizeHUDColor, void* EDX_Unused, int Index)
 {
-	DWORD* ListItem = (DWORD*)_CustomizeHUDColor[111];
+	HUDColorOption* ListItem = _CustomizeHUDColor->ColorOptions.GetHead();
 	int i = 1;
 
-	while (ListItem != (DWORD*)_CustomizeHUDColor[112])
+	while (ListItem != _CustomizeHUDColor->ColorOptions.GetTail())
 	{
 		if (i == Index) break; // found
 
-		ListItem--; // back to vtable
-		ListItem = (DWORD*)ListItem[1]; // Next
+		ListItem = (HUDColorOption*)ListItem->GetNext(); // Next
 		i++;
 	}
 
 	if (i < Index) return 0; // not found, index out of bounds or something
 
-	ListItem--; // back to vtable
 	return ListItem;
 }
 
-int __fastcall CustomizeHUDColor_GetNumColors(DWORD* _CustomizeHUDColor, void* EDX_Unused)
+int __fastcall CustomizeHUDColor_GetNumColors(CustomizeHUDColor* _CustomizeHUDColor, void* EDX_Unused)
 {
-	DWORD* CurrItem = (DWORD*)_CustomizeHUDColor[113];
-	DWORD* ListItem = (DWORD*)_CustomizeHUDColor[111];
+	HUDColorOption* CurrItem = _CustomizeHUDColor->SelectedColor;
+	HUDColorOption* ListItem = _CustomizeHUDColor->ColorOptions.GetHead();
 	int Num = 1;
 
-	while (ListItem != (DWORD*)_CustomizeHUDColor[112])
+	while (ListItem != _CustomizeHUDColor->ColorOptions.GetTail())
 	{
-		ListItem--; // back to vtable
-		ListItem = (DWORD*)ListItem[1]; // Next
+		ListItem = (HUDColorOption*)ListItem->GetNext(); // Next
 		Num++;
 	}
 
 	return Num;
 }
 
-void __fastcall CustomizeHUDColor_RefreshColors(DWORD* _CustomizeHUDColor, void* EDX_Unused)
+void __fastcall CustomizeHUDColor_RefreshColors(CustomizeHUDColor* _CustomizeHUDColor, void* EDX_Unused)
 {
 	char ColorObjNameBuf[16];
-	DWORD* ColorObj;
-	DWORD* ColorOption;
+	FEObject* ColorObj;
+	HUDColorOption* ColorOption;
 
-	DWORD* CurrItem = (DWORD*)_CustomizeHUDColor[113];
-	DWORD* CurrItemSelectablePart = (DWORD*)CurrItem[19];
+	HUDColorOption* CurrItem = _CustomizeHUDColor->SelectedColor;
+	SelectablePart* CurrItemSelectablePart = CurrItem->ThePart;
 
 	for (int i = 1; i <= 10; i++)
 	{
 		sprintf(ColorObjNameBuf, "COLOR_%d", i);
 
 		ColorOption = CustomizeHUDColor_GetColorOptionAt(_CustomizeHUDColor, EDX_Unused, CustomizeHUDColor_ColorStartIndex + i - 1);
-		ColorObj = FEngFindObject((char const*)_CustomizeHUDColor[4], bStringHash(ColorObjNameBuf));
+		ColorObj = FEngFindObject(_CustomizeHUDColor->PackageFilename, bStringHash(ColorObjNameBuf));
 		if (ColorOption)
 		{
 			IconOption_SetFEngObject(ColorOption, ColorObj);
-			FEngSetColor_obj(ColorObj, ColorOption[20]); // New color
+			FEngSetColor_obj(ColorObj, ColorOption->color); // New color
 		}
 		else FEngSetColor_obj(ColorObj, 0); // New color
 		FEngSetScript_obj(ColorObj, 0x7AB5521A, 1); // UNHIGHLIGHT
 	}
 }
 
-void __fastcall CustomizeHUDColor_ScrollIndexes(DWORD* _CustomizeHUDColor, void* EDX_Unused, int Direction)
+void __fastcall CustomizeHUDColor_ScrollIndexes(CustomizeHUDColor* _CustomizeHUDColor, void* EDX_Unused, int Direction)
 {
 	int CurrColor = CustomizeHUDColor_GetSelectedColorIndex(_CustomizeHUDColor, EDX_Unused);
 
@@ -119,78 +115,79 @@ void __fastcall CustomizeHUDColor_ScrollIndexes(DWORD* _CustomizeHUDColor, void*
 	}
 }
 
-void __fastcall CustomizeHUDColor_ScrollColors(DWORD* _CustomizeHUDColor, void* EDX_Unused, int Direction)
+void __fastcall CustomizeHUDColor_ScrollColors(CustomizeHUDColor* _CustomizeHUDColor, void* EDX_Unused, int Direction)
 {
-	DWORD* CurrItem = (DWORD*)_CustomizeHUDColor[113];
-	DWORD* NewItem = CurrItem;
+	HUDColorOption* CurrItem = _CustomizeHUDColor->SelectedColor;
+	HUDColorOption* NewItem = CurrItem;
+	bNode* NewNode;
 	float x, y;
 
 	if (Direction == -1) // Up
 	{
-		NewItem = (DWORD*)CurrItem[2]; // Previous
-		if (NewItem == _CustomizeHUDColor + 111) NewItem = (DWORD*)_CustomizeHUDColor[112]; // If first, jump to last
-		if (NewItem) NewItem--;
+		NewNode = CurrItem->Prev; // Previous
+		if (NewNode == &_CustomizeHUDColor->ColorOptions.HeadNode) NewNode = _CustomizeHUDColor->ColorOptions.HeadNode.Prev; // If first, jump to last
+		NewItem = (HUDColorOption*)NewNode; // back to vtable (null stays null)
 	}
 	else if (Direction == 1) // Down
 	{
-		NewItem = (DWORD*)CurrItem[1]; // Next
-		if (NewItem == _CustomizeHUDColor + 111) NewItem = (DWORD*)_CustomizeHUDColor[111]; // If last, jump to first
-		if (NewItem) NewItem--;
+		NewNode = CurrItem->Next; // Next
+		if (NewNode == &_CustomizeHUDColor->ColorOptions.HeadNode) NewNode = _CustomizeHUDColor->ColorOptions.HeadNode.Next; // If last, jump to first
+		NewItem = (HUDColorOption*)NewNode; // back to vtable (null stays null)
 	}
 
-	_CustomizeHUDColor[113] = (DWORD)NewItem;
+	_CustomizeHUDColor->SelectedColor = NewItem;
 
 	if (NewItem && NewItem != CurrItem)
 	{
-		*(DWORD*)(_CustomizeHUDColor[14] + 96) = NewItem[19]; // CurrentLayer SelectablePart = NewItem SelectablePart
+		((HUDLayerOption*)_CustomizeHUDColor->Options.pCurrentNode)->SelectedPart = NewItem->ThePart; // CurrentLayer SelectablePart = NewItem SelectablePart
 
 		CustomizeHUDColor_ScrollIndexes(_CustomizeHUDColor, EDX_Unused, Direction);
 		CustomizeHUDColor_RefreshColors(_CustomizeHUDColor, EDX_Unused);
 
-		FEngSetScript_obj((DWORD*)NewItem[4], 0x249DB7B7, 1); // HIGHLIGHT
-		FEngGetTopLeft_obj((DWORD*)NewItem[4], &x, &y);
+		FEngSetScript_obj(NewItem->FEngObject, 0x249DB7B7, 1); // HIGHLIGHT
+		FEngGetTopLeft_obj(NewItem->FEngObject, &x, &y);
 		y += *(float*)0x8B7A78; // 56
 		x += *(float*)0x8B7A74; // 69
-		FEngSetTopLeft_obj((DWORD*)_CustomizeHUDColor[114], x, y); // Highlight obj pos
+		FEngSetTopLeft_obj(_CustomizeHUDColor->Cursor, x, y); // Highlight obj pos
 		
-		(*(void(__thiscall**)(DWORD*))(*_CustomizeHUDColor + 12))(_CustomizeHUDColor); // RefreshHeader
+		(*(void(__thiscall**)(DWORD*))((BYTE*)_CustomizeHUDColor->vtable + 12))((DWORD*)_CustomizeHUDColor); // RefreshHeader
 	}
 }
 
-void __fastcall CustomizeHUDColor_RefreshHeader(DWORD* _CustomizeHUDColor, void* EDX_Unused)
+void __fastcall CustomizeHUDColor_RefreshHeader(CustomizeHUDColor* _CustomizeHUDColor, void* EDX_Unused)
 {
 	CustomizationScreen_RefreshHeader(_CustomizeHUDColor);
-	DWORD* CurrItem = (DWORD*)_CustomizeHUDColor[113];
-	DWORD* CurrItemSelectablePart = (DWORD*)CurrItem[19];
-	DWORD ItemColor = CurrItem[20];
-	DWORD* ObjToColor;
+	HUDColorOption* CurrItem = _CustomizeHUDColor->SelectedColor;
+	SelectablePart* CurrItemSelectablePart = CurrItem->ThePart;
+	DWORD ItemColor = CurrItem->color;
+	FEObject* ObjToColor;
 
-	switch (CurrItemSelectablePart[4]) // CarSlotID
+	switch (CurrItemSelectablePart->CarSlotID) // CarSlotID
 	{
 		case CARSLOTID_HUD_BACKING_COLOUR:
-			ObjToColor = FEngFindObject((char const*)_CustomizeHUDColor[4], 0x5D19F25); // TAC_FILL_00.tga
+			ObjToColor = FEngFindObject(_CustomizeHUDColor->PackageFilename, 0x5D19F25); // TAC_FILL_00.tga
 			FEngSetColor_obj(ObjToColor, ItemColor);
 			break;
 
 		case CARSLOTID_HUD_NEEDLE_COLOUR:
-			ObjToColor = FEngFindObject((char const*)_CustomizeHUDColor[4], 0xD312F0CB); // RPM_NEEDLE.tga
+			ObjToColor = FEngFindObject(_CustomizeHUDColor->PackageFilename, 0xD312F0CB); // RPM_NEEDLE.tga
 			FEngSetColor_obj(ObjToColor, ItemColor);
-			ObjToColor = FEngFindObject((char const*)_CustomizeHUDColor[4], 0x8FE2A217); // TURBO_NEEDLE.tga
+			ObjToColor = FEngFindObject(_CustomizeHUDColor->PackageFilename, 0x8FE2A217); // TURBO_NEEDLE.tga
 			FEngSetColor_obj(ObjToColor, ItemColor);
 			break;
 
 		case CARSLOTID_HUD_CHARACTER_COLOUR:
-			ObjToColor = FEngFindObject((char const*)_CustomizeHUDColor[4], 0xC0721EB9); // 7500_LINES_00.tga
+			ObjToColor = FEngFindObject(_CustomizeHUDColor->PackageFilename, 0xC0721EB9); // 7500_LINES_00.tga
 			FEngSetColor_obj(ObjToColor, ItemColor);
-			ObjToColor = FEngFindObject((char const*)_CustomizeHUDColor[4], 0xC62AD685); // TURBO_LINES
+			ObjToColor = FEngFindObject(_CustomizeHUDColor->PackageFilename, 0xC62AD685); // TURBO_LINES
 			FEngSetColor_obj(ObjToColor, ItemColor);
-			ObjToColor = FEngFindObject((char const*)_CustomizeHUDColor[4], 0xB8F1F802); // "KM/H"
+			ObjToColor = FEngFindObject(_CustomizeHUDColor->PackageFilename, 0xB8F1F802); // "KM/H"
 			FEngSetColor_obj(ObjToColor, ItemColor);
 			break;
 	}
 }
 
-void __fastcall CustomizeHUDColor_BuildColorOptions_Hook(DWORD* _CustomizeHUDColor, void* EDX_Unused)
+void __fastcall CustomizeHUDColor_BuildColorOptions_Hook(CustomizeHUDColor* _CustomizeHUDColor, void* EDX_Unused)
 {
 	CustomizeHUDColor_BuildColorOptions_Game(_CustomizeHUDColor);
 
@@ -213,10 +210,10 @@ void __fastcall CustomizeHUDColor_BuildColorOptions_Hook(DWORD* _CustomizeHUDCol
 
 	CustomizeHUDColor_RefreshColors(_CustomizeHUDColor, EDX_Unused);
 
-	DWORD* CurrItem = (DWORD*)_CustomizeHUDColor[113];
-	FEngSetScript_obj((DWORD*)CurrItem[4], 0x249DB7B7, 1); // HIGHLIGHT
-	FEngGetTopLeft_obj((DWORD*)CurrItem[4], &x, &y);
+	HUDColorOption* CurrItem = _CustomizeHUDColor->SelectedColor;
+	FEngSetScript_obj(CurrItem->FEngObject, 0x249DB7B7, 1); // HIGHLIGHT
+	FEngGetTopLeft_obj(CurrItem->FEngObject, &x, &y);
 	y += *(float*)0x8B7A78; // 56
 	x += *(float*)0x8B7A74; // 69
-	FEngSetTopLeft_obj((DWORD*)_CustomizeHUDColor[114], x, y); // Highlight obj pos
+	FEngSetTopLeft_obj(_CustomizeHUDColor->Cursor, x, y); // Highlight obj pos
 }

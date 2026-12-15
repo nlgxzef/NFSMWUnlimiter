@@ -5,8 +5,8 @@
 #include "FrontEndRenderingCar.h"
 #include "CwoeeModLoader.h"
 
-void __fastcall CarRenderInfo_RenderFlaresOnCar(DWORD* CarRenderInfo, void* EDX_Unused, DWORD* view, bVector3* position, bMatrix4* body_matrix, int force_light_state, int reflection, int renderFlareFlags);
-float CarRenderInfo_GetReflectionOffset(DWORD* _CarRenderInfo, float original);
+void __fastcall CarRenderInfo_RenderFlaresOnCar(CarRenderInfo* carRenderInfo, void* EDX_Unused, eView* view, bVector3* position, bMatrix4* body_matrix, int force_light_state, int reflection, int renderFlareFlags);
+float CarRenderInfo_GetReflectionOffset(CarRenderInfo* carRenderInfo, float original);
 
 typedef int (*LoaderCarInfo_t)(bChunk*);
 LoaderCarInfo_t LoaderCarInfo_Game = (LoaderCarInfo_t)0x756A90;
@@ -71,11 +71,11 @@ int LoaderCarInfo_Hook(bChunk* chunk)
 	return result;
 }
 
-static injector::hook_back<void(*)(DWORD*, int, int)> hb_RenderFEFlares;
-void RenderFEFlares(DWORD* view, int reflection, int renderFlareFlags)
+static injector::hook_back<void(*)(eView*, int, int)> hb_RenderFEFlares;
+void RenderFEFlares(eView* view, int reflection, int renderFlareFlags)
 {
 	FrontEndRenderingCar* FECar;
-	DWORD* _CarRenderInfo;
+	CarRenderInfo* _CarRenderInfo;
 	bMatrix4 CarMatrix;
 	bVector3 WorldPos;
 	float ReflectionOffset;
@@ -97,15 +97,15 @@ void RenderFEFlares(DWORD* view, int reflection, int renderFlareFlags)
 				if (_CarRenderInfo && FECar->Visible)
 				{
 					if (ForceLightsOnInFE && (RenderFECarFlares_tmp == -1)) RenderFECarFlares_tmp = 1;
-					_CarRenderInfo[1416] = 0; // OnLights
+					_CarRenderInfo->mOnLights = 0; // OnLights
 
 					if ((RenderFECarFlares_tmp != -1))
 					{
 						if (LightTextureSwapInFE)
 						{
-							if (RenderFECarFlares_tmp & 1) _CarRenderInfo[1416] |= 7; // Head
-							if (RenderFECarFlares_tmp & 2) _CarRenderInfo[1416] |= 56; // Brake
-							if (RenderFECarFlares_tmp & 4) _CarRenderInfo[1416] |= 192; // Reverse
+							if (RenderFECarFlares_tmp & 1) _CarRenderInfo->mOnLights |= 7; // Head
+							if (RenderFECarFlares_tmp & 2) _CarRenderInfo->mOnLights |= 56; // Brake
+							if (RenderFECarFlares_tmp & 4) _CarRenderInfo->mOnLights |= 192; // Reverse
 						}
 						
 						bCopy(&CarMatrix, &FECar->BodyMatrix);
@@ -120,7 +120,7 @@ void RenderFEFlares(DWORD* view, int reflection, int renderFlareFlags)
 							CarMatrix.v2.z = -CarMatrix.v2.z;
 
 							// Get Reflection offset from ecar
-							Attrib_Gen_ecar_LayoutStruct* eCarAttributes = (Attrib_Gen_ecar_LayoutStruct*)_CarRenderInfo[1517];
+							Attrib_Gen_ecar_LayoutStruct* eCarAttributes = _CarRenderInfo->mAttributes.GetLayout();
 							ReflectionOffset = CarRenderInfo_GetReflectionOffset(_CarRenderInfo, eCarAttributes->ReflectionOffset);
 
 							WorldPos.x += feposoff.x + CarMatrix.v2.x * ReflectionOffset;
@@ -152,32 +152,32 @@ void RenderFEFlares(DWORD* view, int reflection, int renderFlareFlags)
 	//hb_RenderFEFlares.fun(view, reflection, renderFlareFlags);
 }
 
-DWORD GetWheelTextureHash(DWORD* _RideInfo, int index)
+DWORD GetWheelTextureHash(RideInfo* _RideInfo, int index)
 {
-	DWORD* RimPart = RideInfo_GetPart(_RideInfo, index == 0 ? CARSLOTID_FRONT_WHEEL : CARSLOTID_REAR_WHEEL);
+	CarPart* RimPart = RideInfo_GetPart(_RideInfo, index == 0 ? CARSLOTID_FRONT_WHEEL : CARSLOTID_REAR_WHEEL);
 	if (!RimPart) return 0;
 
 	DWORD TextureHash = CarPart_GetTextureNameHash(RimPart);
 	if (TextureHash) return bStringHash2((char*)"_WHEEL", TextureHash);
 
-	return CarConfigs[_RideInfo[0]].Textures.TireInnerMask
+	return CarConfigs[_RideInfo->Type].Textures.TireInnerMask
 		? bStringHash2((char*)"_TIRE", CarPart_GetCarTypeNameHash(RimPart))
 		: 0;
 }
 
-DWORD GetWheelTextureMaskHash(DWORD* _RideInfo, int index)
+DWORD GetWheelTextureMaskHash(RideInfo* _RideInfo, int index)
 {
-	DWORD* RimPart = RideInfo_GetPart(_RideInfo, index == 0 ? CARSLOTID_FRONT_WHEEL : CARSLOTID_REAR_WHEEL);
+	CarPart* RimPart = RideInfo_GetPart(_RideInfo, index == 0 ? CARSLOTID_FRONT_WHEEL : CARSLOTID_REAR_WHEEL);
 	if (!RimPart) return 0;
 
 	DWORD TextureHash = CarPart_GetTextureNameHash(RimPart);
 	if (TextureHash) return bStringHash2((char*)"_WHEEL_INNER_MASK", TextureHash);
-	return CarConfigs[_RideInfo[0]].Textures.TireInnerMask
+	return CarConfigs[_RideInfo->Type].Textures.TireInnerMask
 		? bStringHash2((char*)"_TIRE_INNER_MASK", CarPart_GetCarTypeNameHash(RimPart))
 		: 0;
 }
 
-void CompositeRim(DWORD* _RideInfo)
+void CompositeRim(RideInfo* _RideInfo)
 {
 	DWORD CompositeWheelHash; // ebx
 	DWORD WheelTexHash; // edi
@@ -186,17 +186,17 @@ void CompositeRim(DWORD* _RideInfo)
 
 	for (int i = 0; i < 2; i++)
 	{
-		CompositeWheelHash = _RideInfo[16+i]; // DUMMY_WHEELx, DUMMY_SPINNERx
+		CompositeWheelHash = (&_RideInfo->mCompositeWheelHash)[i]; // DUMMY_WHEELx, DUMMY_SPINNERx (i = 0: mCompositeWheelHash, i = 1: mCompositeSpinnerHash)
 		WheelTexHash = GetWheelTextureHash(_RideInfo, i);
 		WheelInnerMaskTexHash = GetWheelTextureMaskHash(_RideInfo, i);
 		CompositeWheel(_RideInfo, CompositeWheelHash, WheelTexHash, WheelInnerMaskTexHash, CARSLOTID_PAINT_RIM);
 	}
 }
 
-static injector::hook_back<int(*)(DWORD*, int, int, DWORD*)> hb_GetTempCarSkinTextures;
-int GetTempCarSkinTextures(DWORD* textures_to_load, int num_textures, int max_textures, DWORD* ride)
+static injector::hook_back<int(*)(DWORD*, int, int, RideInfo*)> hb_GetTempCarSkinTextures;
+int GetTempCarSkinTextures(DWORD* textures_to_load, int num_textures, int max_textures, RideInfo* ride)
 {
-	DWORD* VinylPart; // r3
+	CarPart* VinylPart; // r3
 	DWORD VinylLayerHash; // r29
 	DWORD VinylLayerMaskHash; // r30
 	DWORD WheelTextureHash; // r30
@@ -215,8 +215,8 @@ int GetTempCarSkinTextures(DWORD* textures_to_load, int num_textures, int max_te
 	}
 
 	// FRONT_WHEEL
-	WheelTextureHash = GetWheelTextureHash(ride, 0);
-	WheelTextureMaskHash = GetWheelTextureMaskHash(ride, 0);
+	WheelTextureHash = GetWheelTextureHash((RideInfo*)ride, 0);
+	WheelTextureMaskHash = GetWheelTextureMaskHash((RideInfo*)ride, 0);
 	if (WheelTextureHash && WheelTextureMaskHash)
 	{
 		num_textures += UsedCarTextureAddToTable(textures_to_load, num_textures, max_textures, WheelTextureHash);
@@ -224,8 +224,8 @@ int GetTempCarSkinTextures(DWORD* textures_to_load, int num_textures, int max_te
 	}
 
 	// REAR_WHEEL
-	WheelTextureHash = GetWheelTextureHash(ride, 1);
-	WheelTextureMaskHash = GetWheelTextureMaskHash(ride, 1);
+	WheelTextureHash = GetWheelTextureHash((RideInfo*)ride, 1);
+	WheelTextureMaskHash = GetWheelTextureMaskHash((RideInfo*)ride, 1);
 	if (WheelTextureHash && WheelTextureMaskHash)
 	{
 		num_textures += UsedCarTextureAddToTable(textures_to_load, num_textures, max_textures, WheelTextureHash);
@@ -269,16 +269,16 @@ DWORD FindScreenCameraInfo(DWORD ScreenInfo)
 {
 	DWORD result = FindScreenCameraInfo_Game(ScreenInfo);
 
-	DWORD* TheGarageMainScreen = GarageMainScreen_GetInstance();
+	GarageMainScreen* TheGarageMainScreen = (GarageMainScreen*)GarageMainScreen_GetInstance();
 	if (!TheGarageMainScreen) return result;
 
-	int MenuID = TheGarageMainScreen[34];
+	int MenuID = TheGarageMainScreen->mCustomizationCategory;
 
 	// Get CarType Info
-	void* FECarRecord = *(void**)_FECarRecord;
-	if ((MenuID <= MenuID::Customize_First && MenuID >= MenuID::Customize_Last) || !FECarRecord) return result;
+	FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+	if ((MenuID <= MenuID::Customize_First && MenuID >= MenuID::Customize_Last) || !TheFECarRecord) return result;
 
-	int CarTypeID = FECarRecord_GetType(FECarRecord);
+	int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
 	DWORD CustomAngle = 0;
 	if (MenuID >= MenuID::Customize_Rims_Min && MenuID <= MenuID::Customize_Rims_Last) // Rims
@@ -633,27 +633,36 @@ bool CarInfo_IsSkinned_Traffic(int CarTypeID)
 	return CarInfo_IsSkinned_Game(CarTypeID);
 }
 
-void elCloneLightContext(DWORD* light_context, bMatrix4* local_world, bMatrix4* world_view, bVector4* camera_world_position, DWORD* view, DWORD* old_context)
+// ScalingLightFix
+// The game turns local_world into its inverse rotation by transposing it (eInvertRotationMatrix), which is only right without scale.
+// The tire's scale is its first transform, so each axis row carries its own scale: dividing the rows by their lengths removes it.
+// The rows keep their signs, so mirrored left wheels (ecar WheelSpokeCount < 0) stay mirrored. D3DXMatrixDecompose moved the mirror
+// into the scale instead, which lit those wheels from the wrong side.
+void elCloneLightContext(DWORD* light_context, bMatrix4* local_world, bMatrix4* world_view, bVector4* camera_world_position, eView* view, DWORD* old_context)
 {
-	D3DXVECTOR3 scale, translation;
-	D3DXQUATERNION rotation;
+	bMatrix4 matrix = *local_world;
 
-	D3DXMatrixDecompose(&scale, &rotation, &translation, (D3DXMATRIX*)local_world);
+	for (bVector4* axis : { &matrix.v0, &matrix.v1, &matrix.v2 })
+	{
+		float length = sqrtf(axis->x * axis->x + axis->y * axis->y + axis->z * axis->z);
+		if (length > 0.0f)
+		{
+			axis->x /= length;
+			axis->y /= length;
+			axis->z /= length;
+		}
+	}
 
-	D3DXMATRIX matrix;
-	D3DXMatrixRotationQuaternion(&matrix, &rotation);
-	matrix.m[3][0] = translation.x;
-	matrix.m[3][1] = translation.y;
-	matrix.m[3][2] = translation.z;
-
-	elCloneLightContext_Game(light_context, (bMatrix4*)&matrix, world_view, camera_world_position, view, old_context);
+	elCloneLightContext_Game(light_context, &matrix, world_view, camera_world_position, view, old_context);
 }
 
-void RenderFrontEndCars(DWORD* view, int reflection)
+void RenderFrontEndCars(eView* view, int reflection)
 {
 	FrontEndRenderingCar* FECar;
 	DWORD* TheFEManager;
-	DWORD* _CarRenderInfo, *TheRideInfo, *BodyKitCarPart;
+	CarRenderInfo* _CarRenderInfo;
+	RideInfo* TheRideInfo;
+	CarPart* BodyKitCarPart;
 	bMatrix4 CarMatrix;
 	int MinLOD;
 	bVector3 WorldPos;
@@ -682,7 +691,7 @@ void RenderFrontEndCars(DWORD* view, int reflection)
 				_CarRenderInfo = FECar->RenderInfo;
 				if (_CarRenderInfo && FECar->Visible)
 				{
-					MinLOD = _CarRenderInfo[1418];
+					MinLOD = _CarRenderInfo->mMinLodLevel;
 					bCopy(&CarMatrix, &FECar->BodyMatrix);
 					WorldPos.x = FECar->Position.x;
 					WorldPos.y = FECar->Position.y;
@@ -697,7 +706,7 @@ void RenderFrontEndCars(DWORD* view, int reflection)
 						CarMatrix.v2.z = -CarMatrix.v2.z;
 
 						// Get Reflection offset from ecar
-						Attrib_Gen_ecar_LayoutStruct* eCarAttributes = (Attrib_Gen_ecar_LayoutStruct*)_CarRenderInfo[1517];
+						Attrib_Gen_ecar_LayoutStruct* eCarAttributes = _CarRenderInfo->mAttributes.GetLayout();
 						ReflectionOffset = CarRenderInfo_GetReflectionOffset(_CarRenderInfo, eCarAttributes->ReflectionOffset);
 
 						WorldPos.x += feposoff.x + CarMatrix.v2.x * ReflectionOffset;
@@ -717,7 +726,7 @@ void RenderFrontEndCars(DWORD* view, int reflection)
 					CarMatrix.v3.y += CarMatrix.v2.y;
 					CarMatrix.v3.z += CarMatrix.v2.z;
 
-					CarRenderInfo_Render(_CarRenderInfo, view, &WorldPos, &CarMatrix, FECar->TireMatrices, FECar->BrakeMatrices, FECar->TireMatrices, mirrored, 0, reflection, 1.0f, MinLOD, MinLOD);
+					CarRenderInfo_Render_Game(_CarRenderInfo, view, &WorldPos, &CarMatrix, FECar->TireMatrices, FECar->BrakeMatrices, FECar->TireMatrices, mirrored, 0, reflection, 1.0f, MinLOD, MinLOD);
 				}
 			}
 		}

@@ -3,13 +3,14 @@
 
 char StringBuffer[64];
 
-int __fastcall PursuitBoard_SetNumCopsDestroyed(DWORD* PursuitBoard, int EDX_Unused, int NumberOfCopsDestroyed, unsigned int PVehicleHash, int ComboMultiplier, int BountyAward)
+int __fastcall PursuitBoard_SetNumCopsDestroyed(IPursuitBoard* _IPursuitBoard, int EDX_Unused, int NumberOfCopsDestroyed, unsigned int PVehicleHash, int ComboMultiplier, int BountyAward)
 {
 	int CopDestroyedStringCount = CopDestroyedStrings.size();
+	PursuitBoard* _PursuitBoard = static_cast<PursuitBoard*>(_IPursuitBoard); // hooked this is the IPursuitBoard base (PursuitBoard + 0x30)
 
-	int result = PursuitBoard[11];
+	int result = _PursuitBoard->mNumCopsDestroyed;
 	const char* CopDestroyedString = 0;
-	DWORD* LocalPlayerPtr, * HudPtr, * GenericMessageHandle;
+	DWORD* LocalPlayerPtr = 0, * HudPtr, * GenericMessageHandle;
 
 	if (NumberOfCopsDestroyed != result)
 	{
@@ -41,13 +42,13 @@ int __fastcall PursuitBoard_SetNumCopsDestroyed(DWORD* PursuitBoard, int EDX_Unu
 					HudPtr = LocalPlayer_GetHud(*(DWORD**)LocalPlayerPtr);
 					if (HudPtr)
 					{
-						GenericMessageHandle = UTL_COM_Object__IList_Find((DWORD*)HudPtr[1], IGenericMessage_IHandle);
+						GenericMessageHandle = UTL_COM_Object__IList_Find((DWORD*)((UTL_IUnknown*)HudPtr)->_mCOMObject, IGenericMessage_IHandle);
 						if (GenericMessageHandle) result = GenericMessage_RequestGenericMessage(GenericMessageHandle, (char const*)StringBuffer, 0, 0x8AB83EDB, CT_bStringHash("COPS_TAKENOUT_ICON"), CT_bStringHash("COPS"), 2);
 					}
 				}
 			}
 		}
-		PursuitBoard[11] = NumberOfCopsDestroyed;
+		_PursuitBoard->mNumCopsDestroyed = NumberOfCopsDestroyed;
 	}
 	return result;
 }

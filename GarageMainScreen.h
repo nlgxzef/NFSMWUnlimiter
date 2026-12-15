@@ -3,7 +3,7 @@
 #include "InGameFunctions.h"
 
 // 0x7A2380
-void __declspec(naked) CamUserRotateCodeCave_GarageMainScreen_HandleJoyEvents()
+void __declspec(naked) GarageMainScreen_HandleJoyEvents_CamUserRotateCodeCave()
 {
 	_asm
 	{
@@ -11,7 +11,7 @@ void __declspec(naked) CamUserRotateCodeCave_GarageMainScreen_HandleJoyEvents()
 		test al,al
 		jz loc_7A25DD
 		
-		mov al, byte ptr ds: [esi+0x78] // check cam_user_rotate
+		mov al, byte ptr ds: [esi]GarageMainScreen.bUserRotate // check cam_user_rotate (esi = GarageMainScreen*)
 		test al, al
 		jnz loc_7A2394 // Allow controller to rotate the camera
 		

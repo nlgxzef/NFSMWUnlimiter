@@ -1,23 +1,23 @@
 #include "stdio.h"
 #include "InGameFunctions.h"
 
-void __fastcall CustomizeParts_dtor_Hook(DWORD* _CustomizeParts, void* EDX_Unused)
+void __fastcall CustomizeParts_dtor_Hook(CustomizeParts* _CustomizeParts, void* EDX_Unused)
 {
 	RenderFECarFlares = -1;
 	CustomizeParts_dtor(_CustomizeParts);
 }
 
-void __fastcall CustomizeParts_NotificationMessage(DWORD* _CustomizeParts, void* EDX_Unused, DWORD MessageHash, DWORD* FEObject, DWORD param1, DWORD param2)
+void __fastcall CustomizeParts_NotificationMessage(CustomizeParts* _CustomizeParts, void* EDX_Unused, DWORD MessageHash, FEObject* FEObject, DWORD param1, DWORD param2)
 {
-	DWORD* PartInCart; // eax MAPDST
-	unsigned int MenuID = _CustomizeParts[82];
-	DWORD* SelectedPart; // eax MAPDST
-	DWORD* ASelectablePart; // eax MAPDST
+	SelectablePart* PartInCart; // eax MAPDST
+	unsigned int MenuID = _CustomizeParts->Category;
+	SelectablePart* SelectedPart; // eax MAPDST
+	SelectablePart* ASelectablePart; // eax MAPDST
 	int PackageSwitchArg; // eax
 
 	// Get CarType Info
-	void* FECarRecord = *(void**)_FECarRecord;
-	int CarTypeID = FECarRecord_GetType(FECarRecord);
+	FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+	int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
 	if (MessageHash != 0x406415E3) // !PAD_ACCEPT
 		CustomizationScreen_NotificationMessage(_CustomizeParts, MessageHash, FEObject, param1, param2);
@@ -27,25 +27,25 @@ void __fastcall CustomizeParts_NotificationMessage(DWORD* _CustomizeParts, void*
 	case 0x911AB364: // PAD_BACK
 		if ((MenuID >= MenuID::Customize_Parts_Attachment0 && MenuID <= Customize_Parts_Attachment9) && !CarConfigs[CarTypeID].Main.ListAttachmentsUnderParts) // Attachments menu
 		{
-			cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizeSubTopPkg, _CustomizeParts[83] | (MenuID << 16), 0, 0); // CustomizeGenericTop.fng
+			cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizeSubTopPkg, _CustomizeParts->FromCategory | (MenuID << 16), 0, 0); // CustomizeGenericTop.fng
 		}
 		else if (MenuID == MenuID::Customize_Visual_CustomGauges)
 		{
 			if (*(bool*)_CustomizeParts_TexturePackLoaded)
 			{
-				PackageSwitchArg = _CustomizeParts[83] | 0x3070000;
-				*((BYTE*)_CustomizeParts + 456) = 1;
+				PackageSwitchArg = _CustomizeParts->FromCategory | 0x3070000;
+				_CustomizeParts->bTexturesNeedUnload = 1;
 				cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizeSubPkg, PackageSwitchArg, 0, 0); // CustomizeCategory
 			}
 		}
 		else if (MenuID <= MenuID::Customize_Vinyls_Min || MenuID > MenuID::Customize_Vinyls_Last)
 		{
-			cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizeSubPkg, _CustomizeParts[83] | (MenuID << 16), 0, 0); // CustomizeCategory
+			cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizeSubPkg, _CustomizeParts->FromCategory | (MenuID << 16), 0, 0); // CustomizeCategory
 		}
 		else
 		{
-			CarCustomizeManager_ClearTempColoredPart((DWORD*)_gCarCustomizeManager);
-			cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizeSubTopPkg, _CustomizeParts[83] | (MenuID << 16), 0, 0); // CustomizeGenericTop
+			CarCustomizeManager_ClearTempColoredPart(gCarCustomizeManager);
+			cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizeSubTopPkg, _CustomizeParts->FromCategory | (MenuID << 16), 0, 0); // CustomizeGenericTop
 		}
 		break;
 
@@ -54,45 +54,45 @@ void __fastcall CustomizeParts_NotificationMessage(DWORD* _CustomizeParts, void*
 		{
 			if (*(bool*)_CustomizeParts_TexturePackLoaded)
 			{
-				*((BYTE*)_CustomizeParts + 456) = 1;
+				_CustomizeParts->bTexturesNeedUnload = 1;
 			}
 		}
 		break;
 
 	case 0x5A928018:
-		PartInCart = (*(DWORD * (__thiscall**)(DWORD*))(*_CustomizeParts + 24))(_CustomizeParts);// FindInCartPart
+		PartInCart = (*(SelectablePart * (__thiscall**)(CustomizeParts*))((BYTE*)_CustomizeParts->vtable + 24))(_CustomizeParts);// FindInCartPart
 		if (PartInCart)
 		{
-			if (!CarCustomizeManager_IsPartInCart((DWORD*)_gCarCustomizeManager, PartInCart))
+			if (!CarCustomizeManager_IsPartInCart(gCarCustomizeManager, PartInCart))
 			{
-				PartInCart[8] &= 0xFu;
-				(*(void(__thiscall**)(DWORD*))(*_CustomizeParts + 12))(_CustomizeParts);
+				PartInCart->PartState = (eCustomizePartState)(PartInCart->PartState & 0xFu);
+				(*(void(__thiscall**)(CustomizeParts*))((BYTE*)_CustomizeParts->vtable + 12))(_CustomizeParts);
 			}
 		}
 		break;
 
 	case 0x406415E3: // PAD_ACCEPT
-		if (bList_TraversebList((DWORD*)(_CustomizeParts + 12), 0) != _CustomizeParts[59])
+		if (bList_TraversebList(&_CustomizeParts->Options.Options, 0) != _CustomizeParts->Options.iNumBookEnds)
 		{
 			if (MenuID == MenuID::Customize_Visual_CustomGauges) // Custom Gauges
 			{
 				if (!*(bool*)_CustomizeParts_TexturePackLoaded) return;
-				SelectedPart = (*(DWORD * (__thiscall**)(DWORD*))(*_CustomizeParts + 20))(_CustomizeParts);
-				if (SelectedPart && (SelectedPart[8] & 0xF) == 2)
+				SelectedPart = (*(SelectablePart * (__thiscall**)(CustomizeParts*))((BYTE*)_CustomizeParts->vtable + 20))(_CustomizeParts);
+				if (SelectedPart && (SelectedPart->PartState & 0xF) == 2)
 				{
 					CustomizationScreen_PlayLocked(_CustomizeParts);
 				}
 				else
 				{
-					if (*(DWORD*)0x9BA080)
-						CarCustomizeManager_ClearTempColoredPart((DWORD*)_gCarCustomizeManager);
+					if (((CarCustomizeManager*)_gCarCustomizeManager)->TheTempColoredPart)
+						CarCustomizeManager_ClearTempColoredPart(gCarCustomizeManager);
 
-					ASelectablePart = (DWORD*)j_malloc(44);
+					ASelectablePart = (SelectablePart*)j_malloc(sizeof(SelectablePart));
 					if (ASelectablePart) SelectablePart_copy(ASelectablePart, SelectedPart);
 					else ASelectablePart = 0;
 
-					CarCustomizeManager_SetTempColoredPart((DWORD*)_gCarCustomizeManager, ASelectablePart);
-					cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizeHudColorPkg, _CustomizeParts[82] | (_CustomizeParts[83] << 16), 0, 0);
+					CarCustomizeManager_SetTempColoredPart(gCarCustomizeManager, ASelectablePart);
+					cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizeHudColorPkg, _CustomizeParts->Category | (_CustomizeParts->FromCategory << 16), 0, 0);
 				}
 
 			}
@@ -105,22 +105,22 @@ void __fastcall CustomizeParts_NotificationMessage(DWORD* _CustomizeParts, void*
 				}
 
 				// Vinyls
-				SelectedPart = (*(DWORD * (__thiscall**)(DWORD*))(*_CustomizeParts + 20))(_CustomizeParts);// GetSelectedPart
+				SelectedPart = (*(SelectablePart * (__thiscall**)(CustomizeParts*))((BYTE*)_CustomizeParts->vtable + 20))(_CustomizeParts);// GetSelectedPart
 
-				if (SelectedPart && (SelectedPart[8] & 0xF) == 2)
+				if (SelectedPart && (SelectedPart->PartState & 0xF) == 2)
 				{
 					CustomizationScreen_PlayLocked(_CustomizeParts);
 				}
 				else
 				{
-					if (CarPart_GetAppliedAttributeUParam((DWORD*)SelectedPart[3], 0x6212682B, 0)) // NUMREMAPCOLOURS
+					if (CarPart_GetAppliedAttributeUParam(SelectedPart->ThePart, 0x6212682B, 0)) // NUMREMAPCOLOURS
 					{
-						ASelectablePart = (DWORD*)j_malloc(44);
+						ASelectablePart = (SelectablePart*)j_malloc(sizeof(SelectablePart));
 						if (ASelectablePart) SelectablePart_copy(ASelectablePart, SelectedPart);
 						else ASelectablePart = 0;
 
-						CarCustomizeManager_SetTempColoredPart((DWORD*)_gCarCustomizeManager, ASelectablePart);
-						cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizePaintPkg, _CustomizeParts[82] | (_CustomizeParts[83] << 16), 0, 0);
+						CarCustomizeManager_SetTempColoredPart(gCarCustomizeManager, ASelectablePart);
+						cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizePaintPkg, _CustomizeParts->Category | (_CustomizeParts->FromCategory << 16), 0, 0);
 					}
 					else
 						CustomizationScreen_NotificationMessage(_CustomizeParts, 0x406415E3, FEObject, param1, param2);
@@ -136,12 +136,12 @@ void __fastcall CustomizeParts_NotificationMessage(DWORD* _CustomizeParts, void*
 			if (RenderFECarFlares == 1)
 			{
 				RenderFECarFlares = 0;
-				FEngSetLanguageHash((const char*)_CustomizeParts[4], 0x889BACB6, 0x70DFE5C2); // Text, COMMON_OFF
+				FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0x889BACB6, 0x70DFE5C2); // Text, COMMON_OFF
 			}
 			else if (RenderFECarFlares == 0)
 			{
 				RenderFECarFlares = 1;
-				FEngSetLanguageHash((const char*)_CustomizeParts[4], 0x889BACB6, 0x417B2604); // Text, COMMON_ON
+				FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0x889BACB6, 0x417B2604); // Text, COMMON_ON
 			}
 		}
 		else if (MenuID == MenuID::Customize_Parts_Taillights)
@@ -151,15 +151,15 @@ void __fastcall CustomizeParts_NotificationMessage(DWORD* _CustomizeParts, void*
 			default:
 			case -1:
 				RenderFECarFlares = 6;
-				FEngSetLanguageHash((const char*)_CustomizeParts[4], 0x889BACB6, 0x6AB80AFA); // Text, BUTTON_BRAKE_REVERSE
+				FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0x889BACB6, 0x6AB80AFA); // Text, BUTTON_BRAKE_REVERSE
 				break;
 			case 2:
 				RenderFECarFlares = -1;
-				FEngSetLanguageHash((const char*)_CustomizeParts[4], 0x889BACB6, 0x70DFE5C2); // Text, COMMON_OFF
+				FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0x889BACB6, 0x70DFE5C2); // Text, COMMON_OFF
 				break;
 			case 6:
 				RenderFECarFlares = 2;
-				FEngSetLanguageHash((const char*)_CustomizeParts[4], 0x889BACB6, 0x417B2604); // Text, COMMON_ON
+				FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0x889BACB6, 0x417B2604); // Text, COMMON_ON
 				break;
 			}
 		}
@@ -171,12 +171,12 @@ void __fastcall CustomizeParts_NotificationMessage(DWORD* _CustomizeParts, void*
 			if (RenderFECarFlares == 1)
 			{
 				RenderFECarFlares = 0;
-				FEngSetLanguageHash((const char*)_CustomizeParts[4], 0x889BACB6, 0x70DFE5C2); // Text, COMMON_OFF
+				FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0x889BACB6, 0x70DFE5C2); // Text, COMMON_OFF
 			}
 			else if (RenderFECarFlares == 0)
 			{
 				RenderFECarFlares = 1;
-				FEngSetLanguageHash((const char*)_CustomizeParts[4], 0x889BACB6, 0x417B2604); // Text, COMMON_ON
+				FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0x889BACB6, 0x417B2604); // Text, COMMON_ON
 			}
 		}
 		else if (MenuID == MenuID::Customize_Parts_Taillights)
@@ -186,15 +186,15 @@ void __fastcall CustomizeParts_NotificationMessage(DWORD* _CustomizeParts, void*
 			default:
 			case -1:
 				RenderFECarFlares = 2;
-				FEngSetLanguageHash((const char*)_CustomizeParts[4], 0x889BACB6, 0x417B2604); // Text, COMMON_ON
+				FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0x889BACB6, 0x417B2604); // Text, COMMON_ON
 				break;
 			case 2:
 				RenderFECarFlares = 6;
-				FEngSetLanguageHash((const char*)_CustomizeParts[4], 0x889BACB6, 0x6AB80AFA); // Text, BUTTON_BRAKE_REVERSE
+				FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0x889BACB6, 0x6AB80AFA); // Text, BUTTON_BRAKE_REVERSE
 				break;
 			case 6:
 				RenderFECarFlares = -1;
-				FEngSetLanguageHash((const char*)_CustomizeParts[4], 0x889BACB6, 0x70DFE5C2); // Text, COMMON_OFF
+				FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0x889BACB6, 0x70DFE5C2); // Text, COMMON_OFF
 				break;
 			}
 		}
@@ -202,101 +202,96 @@ void __fastcall CustomizeParts_NotificationMessage(DWORD* _CustomizeParts, void*
 	}
 }
 
-void __fastcall CustomizeParts_RefreshHeader(DWORD* _CustomizeParts, void* EDX_Unused)
+void __fastcall CustomizeParts_RefreshHeader(CustomizeParts* _CustomizeParts, void* EDX_Unused)
 {
-	DWORD* SelectedPart;
-	unsigned int MenuID = _CustomizeParts[82];
+	SelectablePart* SelectedPart;
+	unsigned int MenuID = _CustomizeParts->Category;
 
 	if (MenuID == MenuID::Customize_Parts_Headlights || MenuID == MenuID::Customize_Parts_Taillights)
 	{
-		FEngSetVisible(FEngFindObject((const char*)_CustomizeParts[4], 0x53639A10)); // Switcher
-		FEngSetVisible(FEngFindObject((const char*)_CustomizeParts[4], 0x2C3CC2D3)); // bg
+		FEngSetVisible(FEngFindObject(_CustomizeParts->PackageFilename, 0x53639A10)); // Switcher
+		FEngSetVisible(FEngFindObject(_CustomizeParts->PackageFilename, 0x2C3CC2D3)); // bg
 
 		switch (RenderFECarFlares)
 		{
 		case 1:
 		case 2:
-			FEngSetLanguageHash((const char*)_CustomizeParts[4], 0x889BACB6, 0x417B2604); // Text, COMMON_ON
+			FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0x889BACB6, 0x417B2604); // Text, COMMON_ON
 			break;
 		case 6:
-			FEngSetLanguageHash((const char*)_CustomizeParts[4], 0x889BACB6, 0x6AB80AFA); // Text, BUTTON_BRAKE_REVERSE
+			FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0x889BACB6, 0x6AB80AFA); // Text, BUTTON_BRAKE_REVERSE
 			break;
 		case -1:
 		case 0:
 		default:
-			FEngSetLanguageHash((const char*)_CustomizeParts[4], 0x889BACB6, 0x70DFE5C2); // Text, COMMON_OFF
+			FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0x889BACB6, 0x70DFE5C2); // Text, COMMON_OFF
 			break;
 		}
 	}
 	else
 	{
-		FEngSetInvisible(FEngFindObject((const char*)_CustomizeParts[4], 0x53639A10)); // Switcher
-		FEngSetInvisible(FEngFindObject((const char*)_CustomizeParts[4], 0x2C3CC2D3)); // bg
+		FEngSetInvisible(FEngFindObject(_CustomizeParts->PackageFilename, 0x53639A10)); // Switcher
+		FEngSetInvisible(FEngFindObject(_CustomizeParts->PackageFilename, 0x2C3CC2D3)); // bg
 	}
 
 	CustomizationScreen_RefreshHeader(_CustomizeParts);
 
-	if (bList_TraversebList((DWORD*)(_CustomizeParts + 12), 0) == _CustomizeParts[59])
+	if (bList_TraversebList(&_CustomizeParts->Options.Options, 0) == _CustomizeParts->Options.iNumBookEnds)
 	{
-		FEngSetInvisible(FEngFindObject((const char*)_CustomizeParts[4], 0x8D1559A4)); // Career Part Price Group
-		FEngSetInvisible(FEngFindObject((const char*)_CustomizeParts[4], 0x5E7B09C9)); // Part Name??
-		FEngSetInvisible(FEngFindObject((const char*)_CustomizeParts[4], 0xF2492598)); // Heat Level Group
+		FEngSetInvisible(FEngFindObject(_CustomizeParts->PackageFilename, 0x8D1559A4)); // Career Part Price Group
+		FEngSetInvisible(FEngFindObject(_CustomizeParts->PackageFilename, 0x5E7B09C9)); // Part Name??
+		FEngSetInvisible(FEngFindObject(_CustomizeParts->PackageFilename, 0xF2492598)); // Heat Level Group
 	}
 	else
 	{
-		SelectedPart = (DWORD*)(*(int(__thiscall**)(DWORD*))(*_CustomizeParts + 20))(_CustomizeParts);
+		SelectedPart = (SelectablePart*)(*(int(__thiscall**)(CustomizeParts*))((BYTE*)_CustomizeParts->vtable + 20))(_CustomizeParts);
 		if (SelectedPart)
 		{
-			if (CarPart_GetAppliedAttributeUParam((DWORD*)SelectedPart[3], 0x6212682B, 0)) // NUMREMAPCOLOURS
-				FEngSetLanguageHash((const char*)_CustomizeParts[4], 0xB94139F4, 0x8098A54C); // COMMON_CONTINUE
-			else FEngSetLanguageHash((const char*)_CustomizeParts[4], 0xB94139F4, 0x649F4A65); // CP_ADD_TO_CART
+			if (CarPart_GetAppliedAttributeUParam(SelectedPart->ThePart, 0x6212682B, 0)) // NUMREMAPCOLOURS
+				FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0xB94139F4, 0x8098A54C); // COMMON_CONTINUE
+			else FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0xB94139F4, 0x649F4A65); // CP_ADD_TO_CART
 		
 
-			if (_CustomizeParts[82] == MenuID::Customize_Visual_CustomGauges) // Custom Gauges
+			if (_CustomizeParts->Category == MenuID::Customize_Visual_CustomGauges) // Custom Gauges
 			{
 				CustomizeParts_SetHUDTextures(_CustomizeParts);
 				CustomizeParts_SetHUDColors(_CustomizeParts);
 			}
-			else if ((float)(*(int*)_RealTimer - _CustomizeParts[110]) * (*(float*)0x890984) <= (*(float*)0x894B58))
-				*((BYTE*)_CustomizeParts + 436) = 1;
+			else if ((float)(*(int*)_RealTimer - (DWORD)_CustomizeParts->ScrollTime.PackedTime) * (*(float*)0x890984) <= (*(float*)0x894B58))
+				_CustomizeParts->bNeedsRefresh = 1;
 			else
 			{
-				CarCustomizeManager_PreviewPart((DWORD*)_gCarCustomizeManager, SelectedPart[4], (DWORD*)SelectedPart[3]);
+				CarCustomizeManager_PreviewPart(gCarCustomizeManager, SelectedPart->CarSlotID, SelectedPart->ThePart);
 			}
 
-			DWORD LanguageHash = CarPart_GetAppliedAttributeUParam((DWORD*)(SelectedPart[3]), CT_bStringHash("LANGUAGEHASH"), 0);
+			DWORD LanguageHash = CarPart_GetAppliedAttributeUParam(SelectedPart->ThePart, CT_bStringHash("LANGUAGEHASH"), 0);
 			if (LanguageHash)
-				FEngSetLanguageHash((char const*)_CustomizeParts[4], 0x5E7B09C9, LanguageHash);
-			else FEPrintf((char const*)_CustomizeParts[4], 0x5E7B09C9, "%s", CarPart_GetName((DWORD*)(SelectedPart[3])));
+				FEngSetLanguageHash(_CustomizeParts->PackageFilename, 0x5E7B09C9, LanguageHash);
+			else FEPrintf(_CustomizeParts->PackageFilename, 0x5E7B09C9, "%s", CarPart_GetName(SelectedPart->ThePart));
 		}
 	}
 
-	RefreshDetailsPane((char const*)_CustomizeParts[4], _CustomizeParts + 12, SelectedPart);
+	RefreshDetailsPane(_CustomizeParts->PackageFilename, &_CustomizeParts->Options.Options, SelectedPart);
 }
 
-void __fastcall CustomizeParts_Setup(DWORD* _CustomizeParts, void* EDX_Unused)
+void __fastcall CustomizeParts_Setup(CustomizeParts* _CustomizeParts, void* EDX_Unused)
 {
-	DWORD MenuID = _CustomizeParts[82];
+	DWORD MenuID = _CustomizeParts->Category;
 	DWORD PartIconNormal = 0, PartIconCF = 0, PartIconCustom = 0;
-	int CarSlotID = 0;
+	int CarSlotID = CARSLOTID_MODEL_FIRST;
 	int PartCategory = 0;
-	DWORD SelectablePartsList[3];
-	DWORD* TheActiveCarPart;
-	DWORD* TheSelectablePart;
+	bTList<SelectablePart> SelectablePartsList;
+	CarPart* TheActiveCarPart;
+	SelectablePart* TheSelectablePart;
 	DWORD UnlockHash;
 	DWORD PartName;
 	bool IsLocked;
 
-	int v9; // ecx
-	DWORD* v10; // esi
-	DWORD* v11; // eax
-	int v12; // eax
-
-	DWORD* dword_9BA080 = *(DWORD**)0x9BA080;
+	SelectablePart* TheTempColoredPart = ((CarCustomizeManager*)_gCarCustomizeManager)->TheTempColoredPart;
 
 	// Get CarType Info
-	void* FECarRecord = *(void**)_FECarRecord;
-	int CarTypeID = FECarRecord_GetType(FECarRecord);
+	FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+	int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 	sprintf(CarTypeName, GetCarTypeName(CarTypeID));
 
 	// Vinyls
@@ -308,21 +303,21 @@ void __fastcall CustomizeParts_Setup(DWORD* _CustomizeParts, void* EDX_Unused)
 		if (i == 0)
 		{
 			PartIconNormal = CarConfigs[CarTypeID].Icons.VisualVinylsCustom;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.VisualVinylsCustom;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.VisualVinylsCustom;
 
 			if (PartIconNormal == -1) PartIconNormal = VinylGroups[i].TextureHash;
-			if (_CustomizeParts[87] == -1) _CustomizeParts[87] = VinylGroups[i].StringHash;
+			if (_CustomizeParts->DisplayHelper.TitleHash == -1) _CustomizeParts->DisplayHelper.TitleHash = VinylGroups[i].StringHash;
 		}
 		else
 		{
 			PartIconNormal = VinylGroups[i].TextureHash;
-			_CustomizeParts[87] = VinylGroups[i].StringHash;
+			_CustomizeParts->DisplayHelper.TitleHash = VinylGroups[i].StringHash;
 		}
 
 		PartCategory = VinylGroups[i].Index;
 		
-		if (dword_9BA080) TheActiveCarPart = (DWORD*)dword_9BA080[3];
-		else TheActiveCarPart = CarCustomizeManager_GetActivePartFromSlot((DWORD*)_gCarCustomizeManager, CarSlotID);
+		if (TheTempColoredPart) TheActiveCarPart = TheTempColoredPart->ThePart;
+		else TheActiveCarPart = (CarPart*)CarCustomizeManager_GetActivePartFromSlot(gCarCustomizeManager, CarSlotID);
 
 	}
 	else
@@ -334,7 +329,7 @@ void __fastcall CustomizeParts_Setup(DWORD* _CustomizeParts, void* EDX_Unused)
 			PartIconNormal = CustomizeIsInBackRoom() != 0
 				? CarConfigs[CarTypeID].Icons.BackroomPartsBodyKits
 				: CarConfigs[CarTypeID].Icons.PartsBodyKits;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsBodyKits;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsBodyKits;
 			break;
 
 		case MenuID::Customize_Parts_Hoods:
@@ -345,7 +340,7 @@ void __fastcall CustomizeParts_Setup(DWORD* _CustomizeParts, void* EDX_Unused)
 			PartIconCF = CustomizeIsInBackRoom() != 0
 				? CarConfigs[CarTypeID].Icons.BackroomPartsHoodsCF
 				: CarConfigs[CarTypeID].Icons.PartsHoodsCF;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsHoods;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsHoods;
 			break;
 
 		case MenuID::Customize_Parts_RoofScoops:
@@ -356,111 +351,111 @@ void __fastcall CustomizeParts_Setup(DWORD* _CustomizeParts, void* EDX_Unused)
 			PartIconCF = CustomizeIsInBackRoom() != 0
 				? CarConfigs[CarTypeID].Icons.BackroomPartsRoofScoopsCF
 				: CarConfigs[CarTypeID].Icons.PartsRoofScoopsCF;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsRoofScoops;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsRoofScoops;
 			break;
 
 		case MenuID::Customize_Parts_Interior:
 			CarSlotID = CARSLOTID_INTERIOR;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsInterior;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsInterior;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsInterior;
 			break;
 
 		case MenuID::Customize_Parts_Roof: // Roof
 			CarSlotID = CARSLOTID_BASE;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsRoof;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsRoof;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsRoof;
 			break;
 
 		case MenuID::Customize_Parts_Brakes: // Brake
 			CarSlotID = CARSLOTID_FRONT_BRAKE;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsBrakes;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsBrakes;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsBrakes;
 			break;
 
 		case MenuID::Customize_Parts_Headlights: // Headlight
 			CarSlotID = CARSLOTID_LEFT_HEADLIGHT;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsHeadlights;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsHeadlights;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsHeadlights;
 			RenderFECarFlares = ForceLightsOnInFE ? 1 : 0;
 			break;
 
 		case MenuID::Customize_Parts_Taillights: // Brakelight
 			CarSlotID = CARSLOTID_LEFT_BRAKELIGHT;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsTaillights;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsTaillights;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsTaillights;
 			RenderFECarFlares = ForceLightsOnInFE ? 2 : -1;
 			break;
 
 		case MenuID::Customize_Parts_Mirrors: // Mirror
 			CarSlotID = CARSLOTID_LEFT_SIDE_MIRROR;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsMirrors;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsMirrors;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsMirrors;
 			break;
 
 		case MenuID::Customize_Parts_Attachment0: // Attachment 1
 			CarSlotID = CARSLOTID_ATTACHMENT0;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsAttachment0;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsAttachment0;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsAttachment0;
 			break;
 
 		case MenuID::Customize_Parts_Attachment1: // Attachment 2
 			CarSlotID = CARSLOTID_ATTACHMENT1;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsAttachment1;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsAttachment1;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsAttachment1;
 			break;
 
 		case MenuID::Customize_Parts_Attachment2: // Attachment 3
 			CarSlotID = CARSLOTID_ATTACHMENT2;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsAttachment2;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsAttachment2;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsAttachment2;
 			break;
 
 		case MenuID::Customize_Parts_Attachment3: // Attachment 4
 			CarSlotID = CARSLOTID_ATTACHMENT3;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsAttachment3;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsAttachment3;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsAttachment3;
 			break;
 
 		case MenuID::Customize_Parts_Attachment4: // Attachment 5
 			CarSlotID = CARSLOTID_ATTACHMENT4;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsAttachment4;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsAttachment4;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsAttachment4;
 			break;
 
 		case MenuID::Customize_Parts_Attachment5: // Attachment 6
 			CarSlotID = CARSLOTID_ATTACHMENT5;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsAttachment5;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsAttachment5;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsAttachment5;
 			break;
 
 		case MenuID::Customize_Parts_Attachment6: // Attachment 7
 			CarSlotID = CARSLOTID_ATTACHMENT6;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsAttachment6;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsAttachment6;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsAttachment6;
 			break;
 
 		case MenuID::Customize_Parts_Attachment7: // Attachment 8
 			CarSlotID = CARSLOTID_ATTACHMENT7;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsAttachment7;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsAttachment7;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsAttachment7;
 			break;
 
 		case MenuID::Customize_Parts_Attachment8: // Attachment 9
 			CarSlotID = CARSLOTID_ATTACHMENT8;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsAttachment8;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsAttachment8;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsAttachment8;
 			break;
 
 		case MenuID::Customize_Parts_Attachment9: // Attachment 10
 			CarSlotID = CARSLOTID_ATTACHMENT9;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.PartsAttachment9;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.PartsAttachment9;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsAttachment9;
 			break;
 
 		case MenuID::Customize_Visual_WindowTint: // Window Tint
 			CarSlotID = CARSLOTID_WINDOW_TINT;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.VisualWindowTint;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.VisualWindowTint;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.VisualWindowTint;
 			break;
 
 		case MenuID::Customize_Visual_CustomGauges: // Custom Gauges
@@ -468,11 +463,11 @@ void __fastcall CustomizeParts_Setup(DWORD* _CustomizeParts, void* EDX_Unused)
 			if (*(bool*)_CustomizeParts_TexturePackLoaded) // 0x9B9EB0
 			{
 				CustomizeParts_ShowHudObjects(_CustomizeParts);
-				cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, 0x8CB81F09, (const char*)_CustomizeParts[4], 0);
+				cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, 0x8CB81F09, _CustomizeParts->PackageFilename, 0);
 			}
 			else
 			{
-				cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, 0x13FD3296, (const char*)_CustomizeParts[4], 0);
+				cFEng_QueuePackageMessage(*(int**)cFEng_mInstance, 0x13FD3296, _CustomizeParts->PackageFilename, 0);
 				CustomizeParts_LoadHudTextures(_CustomizeParts);
 			}
 
@@ -480,146 +475,125 @@ void __fastcall CustomizeParts_Setup(DWORD* _CustomizeParts, void* EDX_Unused)
 			PartIconNormal = CustomizeIsInBackRoom() != 0
 				? CarConfigs[CarTypeID].Icons.BackroomVisualCustomGauges
 				: CarConfigs[CarTypeID].Icons.VisualCustomGauges;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.VisualCustomGauges;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.VisualCustomGauges;
 			break;
 
 		case MenuID::Customize_Visual_Driver: // Drivers
 			CarSlotID = CARSLOTID_DRIVER;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.VisualDriver;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.VisualDriver;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.VisualDriver;
 			break;
 
 		case MenuID::Customize_Visual_LicensePlate: // License Plates
 			CarSlotID = CARSLOTID_LICENSE_PLATE;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.VisualLicensePlate;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.VisualLicensePlate;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.VisualLicensePlate;
 			break;
 
 		case MenuID::Customize_Visual_Tires: // Tires
 			CarSlotID = CARSLOTID_UL_TIRE_TEXTURE;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.VisualTires;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.VisualTires;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.VisualTires;
 			break;
 
 		case MenuID::Customize_Visual_Neon: // Neon
 			CarSlotID = CARSLOTID_UL_NEON;
 			PartIconNormal = CarConfigs[CarTypeID].Icons.VisualNeon;
-			_CustomizeParts[87] = CarConfigs[CarTypeID].Names.VisualNeon;
+			_CustomizeParts->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.VisualNeon;
 			break;
 
 		case 0x316: // Empty Slot
 			CarSlotID = CARSLOTID_SPINNER;
 			PartIconNormal = CT_bStringHash("VISUAL_PART_SPINNER");
-			_CustomizeParts[87] = CT_bStringHash("CO_SPINNER");
+			_CustomizeParts->DisplayHelper.TitleHash = CT_bStringHash("CO_SPINNER");
 			break;
 
 		case 0x317: // Empty Slot (no model)
 			CarSlotID = CARSLOTID_CV;
 			PartIconNormal = CT_bStringHash("VISUAL_PART_CV");
-			_CustomizeParts[87] = CT_bStringHash("CO_CV");
+			_CustomizeParts->DisplayHelper.TitleHash = CT_bStringHash("CO_CV");
 			break;
 
 		case 0x318: // Empty Slot (no model)
 			CarSlotID = CARSLOTID_WHEEL_MANUFACTURER;
 			PartIconNormal = CT_bStringHash("VISUAL_PART_WHEEL_MANUFACTURER");
-			_CustomizeParts[87] = CT_bStringHash("CO_WHEEL_MANUFACTURER");
+			_CustomizeParts->DisplayHelper.TitleHash = CT_bStringHash("CO_WHEEL_MANUFACTURER");
 			break;
 
 		case 0x319: // Empty Slot (no model)
 			CarSlotID = CARSLOTID_MISC;
 			PartIconNormal = CT_bStringHash("VISUAL_PART_MISC");
-			_CustomizeParts[87] = CT_bStringHash("CO_MISC");
+			_CustomizeParts->DisplayHelper.TitleHash = CT_bStringHash("CO_MISC");
 			break;
 		}
 
-		if (MenuID == MenuID::Customize_Visual_CustomGauges && dword_9BA080) TheActiveCarPart = (DWORD*)dword_9BA080[3];
-		else TheActiveCarPart = CarCustomizeManager_GetActivePartFromSlot((DWORD*)_gCarCustomizeManager, CarSlotID);
+		if (MenuID == MenuID::Customize_Visual_CustomGauges && TheTempColoredPart) TheActiveCarPart = TheTempColoredPart->ThePart;
+		else TheActiveCarPart = (CarPart*)CarCustomizeManager_GetActivePartFromSlot(gCarCustomizeManager, CarSlotID);
 	}
 
 AddToList:
-	// Initialize the list
-	SelectablePartsList[0] = (DWORD)SelectablePartsList; // Next
-	SelectablePartsList[1] = (DWORD)SelectablePartsList; // Prev
+	// The list is initialized empty by its constructor
 	//v31 = 0;
 
 	if (CarSlotID != CARSLOTID_VINYL_LAYER0) PartCategory = 0; // VINYL_LAYER0
 
-	CarCustomizeManager_GetCarPartList_Game((DWORD*)_gCarCustomizeManager, CarSlotID, SelectablePartsList, PartCategory); // Read parts into the list
+	CarCustomizeManager_GetCarPartList_Game(gCarCustomizeManager, CarSlotID, &SelectablePartsList, PartCategory); // Read parts into the list
 
-	DWORD* v8 = (DWORD*)SelectablePartsList[0]; // Next
 	int v28 = 0;
 	int a8 = 1;
 	DWORD NewPartIcon = PartIconNormal;
 
-	if ((DWORD*)SelectablePartsList[0] != SelectablePartsList)
+	while (!SelectablePartsList.IsEmpty())
 	{
-		while (1)
+		TheSelectablePart = SelectablePartsList.RemoveHead();
+		UnlockHash = CarCustomizeManager_GetUnlockHash_CarPart(gCarCustomizeManager, TheSelectablePart->ThePart, _CustomizeParts->Category, TheSelectablePart->UpgradeLevel);
+
+		if (CarSlotID == CARSLOTID_VINYL_LAYER0 // VINYL_LAYER0
+			&& (TheSelectablePart->ThePart->GroupNumber_UpgradeLevel & 0x1F) != PartCategory)
 		{
-			// List maths??
-			v9 = *v8; // Next -> Next
-			v10 = v8;
-			v11 = (DWORD*)v8[1]; // Next -> Prev
-			*v11 = v9;
-			*(DWORD*)(v9 + 4) = (DWORD)v11;
-			v12 = v10[4];
-
-			TheSelectablePart = (DWORD*)(v10 - 1);
-			UnlockHash = CarCustomizeManager_GetUnlockHash_CarPart((DWORD*)_gCarCustomizeManager, (DWORD*)TheSelectablePart[3], _CustomizeParts[82], v12);
-
-			if (CarSlotID != CARSLOTID_VINYL_LAYER0) break; // VINYL_LAYER0
-
-			if ((*((BYTE*)TheSelectablePart[3] + 5) & 0x1F) == PartCategory) goto LABEL_46;
-
-			(**(void(__thiscall***)(DWORD*, int))TheSelectablePart)(TheSelectablePart, 1); // Refresh the part??
-
-		LABEL_50:
-			v8 = (DWORD*)SelectablePartsList[0];
-			if ((DWORD*)SelectablePartsList[0] == SelectablePartsList)
-				goto LABEL_51;
+			delete TheSelectablePart; // Not in this vinyl group, free it (game's virtual deleting destructor)
+			continue;
 		}
 
-	LABEL_46:
 		// Choose Part Icon
-		PartIconCustom = CarPart_GetAppliedAttributeIParam((DWORD*)TheSelectablePart[3], CT_bStringHash("TEXTUREHASH"), 0);
+		PartIconCustom = CarPart_GetAppliedAttributeIParam(TheSelectablePart->ThePart, CT_bStringHash("TEXTUREHASH"), 0);
 		if (PartIconCustom) NewPartIcon = PartIconCustom;
-		else if (CarPart_GetAppliedAttributeIParam((DWORD*)TheSelectablePart[3], CT_bStringHash("CARBONFIBRE"), 0) && PartIconCF) NewPartIcon = PartIconCF;
+		else if (CarPart_GetAppliedAttributeIParam(TheSelectablePart->ThePart, CT_bStringHash("CARBONFIBRE"), 0) && PartIconCF) NewPartIcon = PartIconCF;
 		else NewPartIcon = PartIconNormal;
 	
-		PartName = *(BYTE*)(TheSelectablePart[3] + 5) >> 5;
-		IsLocked = CarCustomizeManager_IsPartLocked((DWORD*)_gCarCustomizeManager, EDX_Unused, TheSelectablePart, 0);
-		CustomizationScreen_AddPartOption(_CustomizeParts, TheSelectablePart, NewPartIcon, PartName, 0, UnlockHash, IsLocked);
+		PartName = TheSelectablePart->ThePart->GroupNumber_UpgradeLevel >> 5;
+		IsLocked = CarCustomizeManager_IsPartLocked(gCarCustomizeManager, EDX_Unused, TheSelectablePart, 0);
+		CustomizationScreen_AddPartOption(_CustomizeParts, TheSelectablePart, NewPartIcon, PartName, 0, UnlockHash, IsLocked); // the option takes ownership of the part
 
-		if (TheActiveCarPart && TheSelectablePart[3] == (DWORD)TheActiveCarPart) v28 = a8;
+		if (TheActiveCarPart && TheSelectablePart->ThePart == TheActiveCarPart) v28 = a8;
 		a8++;
-		goto LABEL_50;
 	}
 
-LABEL_51:
 	int v21 = *(int*)_Showcase_FromIndex;
 	if (v21)
 	{
-		if (*((BYTE*)_CustomizeParts + 297))
+		if (_CustomizeParts->bFadeInIconsImmediately)
 		{
-			*((BYTE*)_CustomizeParts + 284) = 0;
-			*((BYTE*)_CustomizeParts + 281) = 1;
-			*((BYTE*)_CustomizeParts + 282) = 0;
-			_CustomizeParts[68] = 0;
+			_CustomizeParts->Options.bDelayUpdate = 0;
+			_CustomizeParts->Options.bFadingIn = 1;
+			_CustomizeParts->Options.bFadingOut = 0;
+			*(DWORD*)&_CustomizeParts->Options.fCurFadeTime = 0; // 0.0f
 		}
-		(*(void(__thiscall**)(DWORD*, int))(_CustomizeParts[11] + 64))(_CustomizeParts + 11, v21);
+		(*(void(__thiscall**)(IconScroller*, int))((BYTE*)_CustomizeParts->Options.vtable + 64))(&_CustomizeParts->Options, v21); // IconScroller::SetInitialPos
 		*(int*)_Showcase_FromIndex = 0;
 	}
 	else
 	{
-		if (*((BYTE*)_CustomizeParts + 297))
+		if (_CustomizeParts->bFadeInIconsImmediately)
 		{
-			*((BYTE*)_CustomizeParts + 284) = 0;
-			*((BYTE*)_CustomizeParts + 281) = 1;
-			*((BYTE*)_CustomizeParts + 282) = 0;
-			_CustomizeParts[68] = 0;
+			_CustomizeParts->Options.bDelayUpdate = 0;
+			_CustomizeParts->Options.bFadingIn = 1;
+			_CustomizeParts->Options.bFadingOut = 0;
+			*(DWORD*)&_CustomizeParts->Options.fCurFadeTime = 0; // 0.0f
 		}
-		(*(void(__thiscall**)(DWORD*, int))(_CustomizeParts[11] + 64))(_CustomizeParts + 11, v28);
+		(*(void(__thiscall**)(IconScroller*, int))((BYTE*)_CustomizeParts->Options.vtable + 64))(&_CustomizeParts->Options, v28); // IconScroller::SetInitialPos
 	}
-	(*(void(__thiscall**)(DWORD*))(*_CustomizeParts + 12))(_CustomizeParts);
+	(*(void(__thiscall**)(CustomizeParts*))((BYTE*)_CustomizeParts->vtable + 12))(_CustomizeParts);
 	//v31 = -1;
-	bTList_SelectablePart_dtor(SelectablePartsList);
+	SelectablePartsList.DeleteAllElements(); // already drained above; same as the game's ~bTList<SelectablePart> (0x7B3F00)
 }

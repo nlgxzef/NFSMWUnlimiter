@@ -3,7 +3,7 @@
 #include "InGameFunctions.h"
 
 // 0x75D29E
-void __declspec(naked) CarSkinCountCodeCave_VehicleRenderConn_Load()
+void __declspec(naked) VehicleRenderConn_Load_CarSkinCountCodeCave()
 {
 	_asm
 	{

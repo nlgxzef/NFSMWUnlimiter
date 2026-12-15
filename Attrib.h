@@ -124,15 +124,38 @@ struct Attrib_Gen_engine_LayoutStruct
 	float IDLE;
 }; /* size: 0x60 */
 
+// Attrib::Gen::* instances (0x14 each, same layout as Attrib::Instance; mLayoutPtr points to the class layout struct)
+struct Attrib_Gen_ecar : Attrib_Instance
+{
+	Attrib_Gen_ecar_LayoutStruct* GetLayout() const { return (Attrib_Gen_ecar_LayoutStruct*)mLayoutPtr; }
+};
+
+struct Attrib_Gen_pvehicle : Attrib_Instance {};
+struct Attrib_Gen_tires : Attrib_Instance {};
+struct Attrib_Gen_simsurface : Attrib_Instance {};
+
 
 #pragma pack(pop)
+
+static_assert(sizeof(Attrib_Instance) == 0x14, "Attrib_Instance size");
+static_assert(offsetof(Attrib_Instance, mLayoutPtr) == 0x08, "Attrib_Instance::mLayoutPtr");
+static_assert(sizeof(Attrib_Gen_ecar) == 0x14, "Attrib_Gen_ecar size");
+static_assert(sizeof(Attrib_Gen_pvehicle) == 0x14, "Attrib_Gen_pvehicle size");
+static_assert(sizeof(Attrib_Gen_tires) == 0x14, "Attrib_Gen_tires size");
+static_assert(sizeof(Attrib_Gen_simsurface) == 0x14, "Attrib_Gen_simsurface size");
+static_assert(offsetof(Attrib_Gen_ecar_LayoutStruct, TireOffsets) == 0x10, "ecar::TireOffsets");
+static_assert(offsetof(Attrib_Gen_ecar_LayoutStruct, CamberFront) == 0xF0, "ecar::CamberFront");
+static_assert(offsetof(Attrib_Gen_ecar_LayoutStruct, ReflectionOffset) == 0xF4, "ecar::ReflectionOffset");
+static_assert(offsetof(Attrib_Gen_ecar_LayoutStruct, CamberRear) == 0xF8, "ecar::CamberRear");
+static_assert(offsetof(Attrib_Gen_ecar_LayoutStruct, RideHeight) == 0xFC, "ecar::RideHeight");
+static_assert(sizeof(Attrib_Gen_ecar_LayoutStruct) == 0x120, "Attrib_Gen_ecar_LayoutStruct size");
 
 #define _Attrib_Database_sThis 0x90DCBC
 
 Attrib_Instance*(__thiscall* Attrib_Instance_ctInstance)(Attrib_Instance* Attrib, Attrib_Collection* collection, DWORD msgPort, DWORD* owner) = (Attrib_Instance *(__thiscall*)(Attrib_Instance*, Attrib_Collection*, DWORD, DWORD*))0x452380;
 Attrib_Instance*(__thiscall* Attrib_Instance_ctInstance_RS)(Attrib_Instance* Attrib, Attrib_RefSpec* refSpec, DWORD msgPort, DWORD* owner) = (Attrib_Instance *(__thiscall*)(Attrib_Instance*, Attrib_RefSpec*, DWORD, DWORD*))0x456CB0;
-int(__thiscall* Attrib_Instance_dtInstance)(DWORD* Attrib) = (int(__thiscall*)(DWORD*))0x45A430;
-DWORD (__thiscall* Attrib_Instance_GetCollection)(DWORD* Attrib) = (DWORD(__thiscall*)(DWORD*))0x452430;
+int(__thiscall* Attrib_Instance_dtInstance)(Attrib_Instance* Attrib) = (int(__thiscall*)(Attrib_Instance*))0x45A430;
+DWORD (__thiscall* Attrib_Instance_GetCollection)(Attrib_Instance* Attrib) = (DWORD(__thiscall*)(Attrib_Instance*))0x452430;
 
 Attrib_Class* (__thiscall* Attrib_Database_GetClass)(DWORD* Attrib_Database, DWORD ClassKey) = (Attrib_Class * (__thiscall*)(DWORD*, DWORD))0x455BC0;
 DWORD (__thiscall* Attrib_Class_GetFirstCollection)(Attrib_Class* Attrib_Class) = (DWORD  (__thiscall*)(Attrib_Class*))0x456B00;

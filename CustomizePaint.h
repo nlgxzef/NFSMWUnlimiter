@@ -1,21 +1,26 @@
 #include "stdio.h"
 #include "InGameFunctions.h"
 
-#define dword_9BA080 *(DWORD*)0x9BA080
 
-DWORD __fastcall CustomizePaint_CalcNameHash(DWORD* _CustomizePaint, void* EDX_Unused)
+// CustomizationScreen::GetSelectedPart (vtable +0x14)
+__forceinline SelectablePart* CustomizePaint_GetSelectedPart(CustomizePaint* _CustomizePaint)
+{
+	return ((SelectablePart * (__thiscall**)(CustomizePaint*))_CustomizePaint->vtable)[5](_CustomizePaint);
+}
+
+DWORD __fastcall CustomizePaint_CalcNameHash(CustomizePaint* _CustomizePaint, void* EDX_Unused)
 {
 	DWORD result = -1;
 
-	int MenuID = _CustomizePaint[82];
-	int PaintScrollerIndex = _CustomizePaint[111];
-	int VinylColorCount = _CustomizePaint[184];
+	int MenuID = _CustomizePaint->Category;
+	int PaintScrollerIndex = _CustomizePaint->TheFilter;
+	int VinylColorCount = _CustomizePaint->NumRemapColors;
 
 	// Get CarType Info
-	void* FECarRecord = *(void**)_FECarRecord;
-	int CarTypeID = FECarRecord_GetType(FECarRecord);
+	FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+	int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
-	DWORD* ActiveVinyl;
+	CarPart* ActiveVinyl;
 
 	switch (MenuID)
 	{
@@ -35,7 +40,7 @@ DWORD __fastcall CustomizePaint_CalcNameHash(DWORD* _CustomizePaint, void* EDX_U
 		//break;
 
 	default: // Vinyls
-		ActiveVinyl = (DWORD*)CarCustomizeManager_GetActivePartFromSlot((DWORD*)_gCarCustomizeManager, CARSLOTID_VINYL_LAYER0); // VINYL_LAYER0
+		ActiveVinyl = (CarPart*)CarCustomizeManager_GetActivePartFromSlot(gCarCustomizeManager, CARSLOTID_VINYL_LAYER0); // VINYL_LAYER0
 
 		switch (PaintScrollerIndex)
 		{
@@ -110,58 +115,58 @@ DWORD __fastcall CustomizePaint_CalcNameHash(DWORD* _CustomizePaint, void* EDX_U
 	return result;
 }
 
-void __fastcall CustomizePaint_RefreshHeader(DWORD* CustomizePaint, void* EDX_Unused)
+void __fastcall CustomizePaint_RefreshHeader(CustomizePaint* _CustomizePaint, void* EDX_Unused)
 {
-    DWORD* PaintCostCareerGroup; // eax
-    DWORD* PaintCategoryNameObject; // eax
-    DWORD* PaintHeatLevelCareerGroup; // eax
+    FEObject* PaintCostCareerGroup; // eax
+    FEObject* PaintCategoryNameObject; // eax
+    FEObject* PaintHeatLevelCareerGroup; // eax
     DWORD CurrColorSelectorID; // eax
     int PaintCategoryNameHash; // ecx
     DWORD CurrColorSelectorIDMinus1; // eax
-    DWORD* PaintCategoryArrows; // eax MAPDST
+    FEObject* PaintCategoryArrows; // eax MAPDST
     int CurrVinylColorID; // ebx
-    DWORD* CurrVinylColorSelectablePart; // edi
-    DWORD* PaintPart; // edi MAPDST
-    DWORD* SelectedPaintSelectablePart; // eax MAPDST
-    DWORD* CustomizePaintDatum; // eax
-    DWORD* CustomizePaintDatumOffset; // eax
+    SelectablePart** CurrVinylColorSelectablePart; // edi
+    CarPart* PaintPart; // edi MAPDST
+    SelectablePart* SelectedPaintSelectablePart; // eax MAPDST
+    CustomizePaintDatum* CurrentPaintDatum; // eax
+    bNode* CurrentPaintDatumNode; // eax
     int SelectedItemNumber; // eax
     unsigned int PaintUnlockData; // ebx
     int LastItemNumber; // [esp-Ch] [ebp-18h]
 	BYTE r, g, b;
 
-    DWORD* CustomizationScreenHelper = (DWORD*)(CustomizePaint + 85);
-    CustomizationScreenHelper_DrawTitle(CustomizationScreenHelper);
+    CustomizationScreenHelper* ScreenHelper = &_CustomizePaint->DisplayHelper;
+    CustomizationScreenHelper_DrawTitle(ScreenHelper);
 
-	int MenuCategoryID = CustomizePaint[82];
-	int VinylColorCount = CustomizePaint[184];
+	int MenuCategoryID = _CustomizePaint->Category;
+	int VinylColorCount = _CustomizePaint->NumRemapColors;
 
-	char const* CustomizePaintPackage = (const char*)CustomizePaint[4];
+	char const* CustomizePaintPackage = _CustomizePaint->PackageFilename;
 
-    if (bList_TraversebList(CustomizePaint + 140, 0) > 0)
+    if (bList_TraversebList(&_CustomizePaint->ThePaints.data, 0) > 0)
     {
-        (*(void(__thiscall**)(DWORD*))(CustomizePaint[136] + 8))(CustomizePaint + 136); // ArrayScroller::RefreshHeader
-        CurrColorSelectorID = CustomizePaint[111];
+        ((void(__thiscall**)(ArrayScroller*))_CustomizePaint->ThePaints.vtable)[2](&_CustomizePaint->ThePaints); // +8 ArrayScroller::RefreshHeader
+        CurrColorSelectorID = _CustomizePaint->TheFilter;
 
-		PaintCategoryNameHash = CustomizePaint_CalcNameHash(CustomizePaint, EDX_Unused);
-        
+		PaintCategoryNameHash = CustomizePaint_CalcNameHash(_CustomizePaint, EDX_Unused);
+
 		switch (MenuCategoryID)
 		{
 		case MenuID::Customize_Visual_Paint: // Body Paint
-			PaintPart = *(DWORD**)((*(int(__thiscall**)(DWORD*))(*CustomizePaint + 20))(CustomizePaint) + 12);
-			SelectedPaintSelectablePart = (DWORD*)(*(int(__thiscall**)(DWORD*))(*CustomizePaint + 20))(CustomizePaint); // GetSelectedPart
-			CarCustomizeManager_PreviewPart((DWORD*)_gCarCustomizeManager, UnifyPaints ? CARSLOTID_BASE_PAINT : *((DWORD*)SelectedPaintSelectablePart + 4), PaintPart);
+			PaintPart = CustomizePaint_GetSelectedPart(_CustomizePaint)->ThePart;
+			SelectedPaintSelectablePart = CustomizePaint_GetSelectedPart(_CustomizePaint); // GetSelectedPart
+			CarCustomizeManager_PreviewPart(gCarCustomizeManager, UnifyPaints ? CARSLOTID_BASE_PAINT : SelectedPaintSelectablePart->CarSlotID, PaintPart);
 			break;
 		case MenuID::Customize_Visual_RimPaint: // Rim Paint
-			PaintPart = *(DWORD**)((*(int(__thiscall**)(DWORD*))(*CustomizePaint + 20))(CustomizePaint) + 12);
-			SelectedPaintSelectablePart = (DWORD*)(*(int(__thiscall**)(DWORD*))(*CustomizePaint + 20))(CustomizePaint); // GetSelectedPart
-			CarCustomizeManager_PreviewPart((DWORD*)_gCarCustomizeManager, UnifyPaints ? CARSLOTID_PAINT_RIM : *((DWORD*)SelectedPaintSelectablePart + 4), PaintPart);
+			PaintPart = CustomizePaint_GetSelectedPart(_CustomizePaint)->ThePart;
+			SelectedPaintSelectablePart = CustomizePaint_GetSelectedPart(_CustomizePaint); // GetSelectedPart
+			CarCustomizeManager_PreviewPart(gCarCustomizeManager, UnifyPaints ? CARSLOTID_PAINT_RIM : SelectedPaintSelectablePart->CarSlotID, PaintPart);
 			/*
 			PaintCategoryArrows = FEngFindObject(CustomizePaintPackage, 0x2C526172);
 			FEngSetInvisible(PaintCategoryArrows);*/
 			break;
 		default: // Vinyls
-			CarCustomizeManager_PreviewPart((DWORD*)_gCarCustomizeManager, *(DWORD*)(dword_9BA080 + 16), *(DWORD**)(dword_9BA080 + 12));
+			CarCustomizeManager_PreviewPart(gCarCustomizeManager, gCarCustomizeManager->TheTempColoredPart->CarSlotID, gCarCustomizeManager->TheTempColoredPart->ThePart);
 
 			if (VinylColorCount == 1)
 			{
@@ -169,39 +174,39 @@ void __fastcall CustomizePaint_RefreshHeader(DWORD* CustomizePaint, void* EDX_Un
 				FEngSetInvisible(PaintCategoryArrows);
 			}
 			CurrVinylColorID = 0;
-			CurrVinylColorSelectablePart = (DWORD*)SelectedPaintParts;
+			CurrVinylColorSelectablePart = SelectedPaintParts;
 			do
 			{
-				if (CurrVinylColorID < VinylColorCount && *CurrVinylColorSelectablePart) CarCustomizeManager_PreviewPart((DWORD*)_gCarCustomizeManager, *(DWORD*)(*CurrVinylColorSelectablePart + 16), *(DWORD**)(*CurrVinylColorSelectablePart + 12));
+				if (CurrVinylColorID < VinylColorCount && *CurrVinylColorSelectablePart) CarCustomizeManager_PreviewPart(gCarCustomizeManager, (*CurrVinylColorSelectablePart)->CarSlotID, (*CurrVinylColorSelectablePart)->ThePart);
 				++CurrVinylColorID;
 				++CurrVinylColorSelectablePart;
 			} while (CurrVinylColorID < 4);
-			PaintPart = *(DWORD**)((*(int(__thiscall**)(DWORD*))(*CustomizePaint + 20))(CustomizePaint) + 12);
-			SelectedPaintSelectablePart = (DWORD*)(*(int(__thiscall**)(DWORD*))(*CustomizePaint + 20))(CustomizePaint); // GetSelectedPart
-			CarCustomizeManager_PreviewPart((DWORD*)_gCarCustomizeManager, *((DWORD*)SelectedPaintSelectablePart + 4), PaintPart);
+			PaintPart = CustomizePaint_GetSelectedPart(_CustomizePaint)->ThePart;
+			SelectedPaintSelectablePart = CustomizePaint_GetSelectedPart(_CustomizePaint); // GetSelectedPart
+			CarCustomizeManager_PreviewPart(gCarCustomizeManager, SelectedPaintSelectablePart->CarSlotID, PaintPart);
 			break;
 		}
 
 		FEngSetLanguageHash(CustomizePaintPackage, 0x78008599, PaintCategoryNameHash);
-        
-        SelectedPaintSelectablePart = (DWORD*)(*(int(__thiscall**)(DWORD*))(*CustomizePaint + 20))(CustomizePaint);
-        CustomizationScreenHelper_SetCareerStuff(CustomizationScreenHelper, SelectedPaintSelectablePart, MenuCategoryID, 0);
-        CustomizePaintDatum = (DWORD*)CustomizePaint[142];
-		if (CustomizePaintDatum)
+
+        SelectedPaintSelectablePart = CustomizePaint_GetSelectedPart(_CustomizePaint);
+        CustomizationScreenHelper_SetCareerStuff(ScreenHelper, SelectedPaintSelectablePart, MenuCategoryID, 0);
+        CurrentPaintDatum = (CustomizePaintDatum*)_CustomizePaint->ThePaints.currentDatum;
+		if (CurrentPaintDatum)
 		{
-			CustomizePaintDatumOffset = (DWORD*)(CustomizePaintDatum + 1);
-			PaintUnlockData = CustomizePaintDatum[7];
+			CurrentPaintDatumNode = (bNode*)CurrentPaintDatum;
+			PaintUnlockData = CurrentPaintDatum->UnlockBlurb;
 		}
 		else
 		{
-			CustomizePaintDatumOffset = 0;
+			CurrentPaintDatumNode = 0;
 			PaintUnlockData = 0;
 		}
-            
-        SelectedItemNumber = bList_TraversebList(CustomizePaint + 140, CustomizePaintDatumOffset);
-        LastItemNumber = bList_TraversebList(CustomizePaint + 140, 0);
-        SelectedPaintSelectablePart = (DWORD*)(*(int(__thiscall**)(DWORD*))(*CustomizePaint + 20))(CustomizePaint);
-        CustomizationScreenHelper_SetPartStatus(CustomizationScreenHelper, SelectedPaintSelectablePart, PaintUnlockData, SelectedItemNumber, LastItemNumber);
+
+        SelectedItemNumber = bList_TraversebList(&_CustomizePaint->ThePaints.data, CurrentPaintDatumNode);
+        LastItemNumber = bList_TraversebList(&_CustomizePaint->ThePaints.data, 0);
+        SelectedPaintSelectablePart = CustomizePaint_GetSelectedPart(_CustomizePaint);
+        CustomizationScreenHelper_SetPartStatus(ScreenHelper, SelectedPaintSelectablePart, PaintUnlockData, SelectedItemNumber, LastItemNumber);
     }
     else
     {
@@ -212,22 +217,22 @@ void __fastcall CustomizePaint_RefreshHeader(DWORD* CustomizePaint, void* EDX_Un
         PaintHeatLevelCareerGroup = FEngFindObject(CustomizePaintPackage, 0xF2492598);
         FEngSetInvisible(PaintHeatLevelCareerGroup);
 
-		PaintCategoryNameHash = CustomizePaint_CalcNameHash(CustomizePaint, EDX_Unused);
+		PaintCategoryNameHash = CustomizePaint_CalcNameHash(_CustomizePaint, EDX_Unused);
 		FEngSetLanguageHash(CustomizePaintPackage, 0x78008599, PaintCategoryNameHash);
     }
 
 	// refresh paints
 	for (int i = 0; i < 80; i++)
 	{
-		DWORD* PaintSlot = ArrayScroller_GetSlotAt(CustomizePaint + 136, i);
-		int j = i + CustomizePaint[143]; // StartDatumID
+		ArraySlot* PaintSlot = (ArraySlot*)ArrayScroller_GetSlotAt(&_CustomizePaint->ThePaints, i);
+		int j = i + _CustomizePaint->ThePaints.startDatum; // StartDatumID
 
 		if (PaintSlot)
 		{
-			DWORD* PaintDatum = ArrayScroller_GetDatumAt(CustomizePaint + 136, j);
+			CustomizePaintDatum* PaintDatum = (CustomizePaintDatum*)ArrayScroller_GetDatumAt(&_CustomizePaint->ThePaints, j);
 			if (PaintDatum)
 			{
-				PaintPart = *(DWORD**)(PaintDatum[6] + 12);
+				PaintPart = PaintDatum->ThePart->ThePart;
 				if (PaintPart)
 				{
 					r = CarPart_GetAppliedAttributeIParam(PaintPart, CT_bStringHash("DISPRED"), CarPart_GetAppliedAttributeIParam(PaintPart, CT_bStringHash("RED"), 0));
@@ -240,7 +245,7 @@ void __fastcall CustomizePaint_RefreshHeader(DWORD* CustomizePaint, void* EDX_Un
 					g = 0x80;
 					b = 0x80;
 				}
-				FEngSetColor_obj(*(DWORD**)(PaintSlot + 3), b | ((g | ((r | 0xFFFFFF00) << 8)) << 8));
+				FEngSetColor_obj(PaintSlot->FEngObject, b | ((g | ((r | 0xFFFFFF00) << 8)) << 8));
 			}
 		}
 	}
@@ -267,12 +272,12 @@ int GetSlotFromMenuID(int MenuID)
 }
 
 int GetFirstAvailablePaintIDFromType(int CarSlotID); // forward declaration
-DWORD __fastcall CustomizePaint_CalcBrandHash(DWORD* _CustomizePaint, void* EDX_Unused, DWORD* ActivePaint)
+DWORD __fastcall CustomizePaint_CalcBrandHash(CustomizePaint* _CustomizePaint, void* EDX_Unused, CarPart* ActivePaint)
 {
 	DWORD result = 0x2DAAB07;
 
-	int MenuID = _CustomizePaint[82];
-	int PaintScrollerIndex = _CustomizePaint[111];
+	int MenuID = _CustomizePaint->Category;
+	int PaintScrollerIndex = _CustomizePaint->TheFilter;
 
 	int first = GetFirstAvailablePaintIDFromType(GetSlotFromMenuID(MenuID));
 
@@ -304,7 +309,7 @@ DWORD __fastcall CustomizePaint_CalcBrandHash(DWORD* _CustomizePaint, void* EDX_
 	return result;
 }
 
-DWORD __fastcall CustomizePaint_CalcIndexFromBrandHash(DWORD* _CustomizePaint, void* EDX_Unused, DWORD BrandHash)
+DWORD __fastcall CustomizePaint_CalcIndexFromBrandHash(CustomizePaint* _CustomizePaint, void* EDX_Unused, DWORD BrandHash)
 {
 	DWORD result = 0;
 
@@ -317,11 +322,11 @@ DWORD __fastcall CustomizePaint_CalcIndexFromBrandHash(DWORD* _CustomizePaint, v
 		}
 	}
 
-	_CustomizePaint[111] = result;
+	_CustomizePaint->TheFilter = result;
 	return result;
 }
 
-bool CustomizePaint_MatchesFilter(DWORD* part, unsigned int BrandName, unsigned int CarSlotID)
+bool CustomizePaint_MatchesFilter(CarPart* part, unsigned int BrandName, unsigned int CarSlotID)
 {
 	bool result = 0;
 
@@ -342,36 +347,31 @@ bool CustomizePaint_MatchesFilter(DWORD* part, unsigned int BrandName, unsigned 
 	return result;
 }
 
-void __fastcall CustomizePaint_BuildSwatchList(DWORD* _CustomizePaint, void* EDX_Unused, unsigned int CarSlotID)
+void __fastcall CustomizePaint_BuildSwatchList(CustomizePaint* _CustomizePaint, void* EDX_Unused, unsigned int CarSlotID)
 {
 	int VinylColorLayer; // eax
-	DWORD* ShowcasePaintPart; // ecx
+	SelectablePart* ShowcasePaintPart; // ecx
 	unsigned int BrandHash; // eax MAPDST
 	bool IsIndexInvalid; // zf
-	DWORD* ListItem; // eax
-	DWORD* PaintSelectablePart; // eax
-	DWORD* NextPaintSelectablePart; // eax
+	SelectablePart* PaintSelectablePart; // eax
+	SelectablePart* NextPaintSelectablePart; // eax
 	int Unlockhash; // ebp
-	DWORD* PaintDatum; // esi
-	DWORD* pl_itm_nxt; // ecx MAPDST
-	DWORD* pl_itm; // edx MAPDST
-	DWORD* pl_itm_prv; // eax MAPDST
-	DWORD* SelectablePartFromDatum; // edi
+	CustomizePaintDatum* PaintDatum; // esi
+	SelectablePart* SelectablePartFromDatum; // edi
 	DWORD* pItemIndex; // eax
-	DWORD* ArraySlot; // ebp
-	DWORD* PaintPart; // edi MAPDST
+	ArraySlot* TheArraySlot; // ebp
+	CarPart* PaintPart; // edi MAPDST
 	int AttrNameHash; // eax MAPDST
 	unsigned __int8 r; // al MAPDST
 	unsigned __int8 g; // [esp+34h] [ebp+4h]
 	unsigned __int8 b; // al
 	DWORD InitialPosition; // eax
 	int i; // [esp+Ch] [ebp-24h]
-	DWORD* ActivePaint; // [esp+10h] [ebp-20h] MAPDST
-	DWORD* PartList[2]; // [esp+1Ch] [ebp-14h] BYREF
-	int v38; // [esp+2Ch] [ebp-4h]
-	
+	CarPart* ActivePaint; // [esp+10h] [ebp-20h] MAPDST
+	bTList<SelectablePart> PartList; // [esp+1Ch] [ebp-14h] BYREF
 
-	ArrayScroller_ClearData(_CustomizePaint + 136);
+
+	ArrayScroller_ClearData(&_CustomizePaint->ThePaints);
 	if (CarSlotID < CARSLOTID_VINYL_COLOUR0_0 || CarSlotID > CARSLOTID_VINYL_COLOUR0_3)
 		goto LABEL_11;
 	VinylColorLayer = CarSlotID - CARSLOTID_VINYL_COLOUR0_0;
@@ -380,71 +380,53 @@ void __fastcall CustomizePaint_BuildSwatchList(DWORD* _CustomizePaint, void* EDX
 		goto LABEL_11;
 	if (SelectedPaintParts[VinylColorLayer])
 		goto LABEL_11;
-	ActivePaint = (DWORD*)ShowcasePaintPart[3];
+	ActivePaint = ShowcasePaintPart->ThePart;
 	if (!ActivePaint)
 		LABEL_11:
-	ActivePaint = (DWORD*)CarCustomizeManager_GetActivePartFromSlot((DWORD*)_gCarCustomizeManager, CarSlotID);
+	ActivePaint = (CarPart*)CarCustomizeManager_GetActivePartFromSlot(gCarCustomizeManager, CarSlotID);
 	BrandHash = CustomizePaint_CalcBrandHash(_CustomizePaint, EDX_Unused, ActivePaint);
-	IsIndexInvalid = _CustomizePaint[111] == -1;
+	IsIndexInvalid = _CustomizePaint->TheFilter == -1;
 	if (IsIndexInvalid) CustomizePaint_CalcIndexFromBrandHash(_CustomizePaint, EDX_Unused, BrandHash);
-
-	PartList[0] = (DWORD*)PartList;
-	PartList[1] = (DWORD*)PartList;
-	v38 = 0;
 
 	if (UnifyPaints)
 	{
-		for (int i = 0; i < 4; i++) CarCustomizeManager_GetCarPartList_Game((DWORD*)_gCarCustomizeManager, PaintCarSlotIDsToLookFor[i], (DWORD*)PartList, 0);
+		for (int i = 0; i < 4; i++) CarCustomizeManager_GetCarPartList_Game(gCarCustomizeManager, PaintCarSlotIDsToLookFor[i], &PartList, 0);
 	}
-	else CarCustomizeManager_GetCarPartList_Game((DWORD*)_gCarCustomizeManager, CarSlotID, (DWORD*)PartList, 0);
+	else CarCustomizeManager_GetCarPartList_Game(gCarCustomizeManager, CarSlotID, &PartList, 0);
 
-	ListItem = PartList[0];
-	for (i = 0; (DWORD**)PartList[0] != PartList; ListItem = PartList[0])
+	for (i = 0; !PartList.IsEmpty(); )
 	{
-		if (ListItem)
-			PaintSelectablePart = ListItem - 1;
-		else
-			PaintSelectablePart = 0;
-		if ((DWORD*)PaintSelectablePart[3] 
-			&& CustomizePaint_MatchesFilter((DWORD*)PaintSelectablePart[3], BrandHash, CarSlotID))
+		PaintSelectablePart = PartList.GetHead();
+		if (PaintSelectablePart->ThePart
+			&& CustomizePaint_MatchesFilter(PaintSelectablePart->ThePart, BrandHash, CarSlotID))
 		{
 			// Fix car slot ID for unified paints
-			PaintSelectablePart[4] = CarSlotID;
+			PaintSelectablePart->CarSlotID = CarSlotID;
 
-			if (PartList[0])
-				NextPaintSelectablePart = PartList[0] - 1;
-			else
-				NextPaintSelectablePart = 0;
-			Unlockhash = CarCustomizeManager_GetUnlockHash_CarPart((DWORD*)_gCarCustomizeManager, (DWORD*)NextPaintSelectablePart[3], _CustomizePaint[82], *(BYTE*)(NextPaintSelectablePart[3] + 5) >> 5);
-			PaintDatum = (DWORD*)j_malloc(0x20u);
-			v38 = 1;
+			NextPaintSelectablePart = PartList.GetHead();
+			Unlockhash = CarCustomizeManager_GetUnlockHash_CarPart(gCarCustomizeManager, NextPaintSelectablePart->ThePart, _CustomizePaint->Category, NextPaintSelectablePart->ThePart->GroupNumber_UpgradeLevel >> 5);
+			PaintDatum = (CustomizePaintDatum*)j_malloc(sizeof(CustomizePaintDatum));
 			if (PaintDatum)
 			{
-				pl_itm_nxt = (DWORD*)*PartList[0];
-				pl_itm = PartList[0];
-				pl_itm_prv = (DWORD*)PartList[0][1];
-				*pl_itm_prv = *PartList[0];
-				pl_itm_nxt[1] = (DWORD)pl_itm_prv;
-				SelectablePartFromDatum = pl_itm - 1;
+				SelectablePartFromDatum = PartList.RemoveHead();
 				ArrayDatum_ArrayDatum(PaintDatum, 0xC6AFDD7E, 0);
-				*PaintDatum = _CustomizePaintDatum_vtable;
-					PaintDatum[6] = (DWORD)SelectablePartFromDatum;
-				PaintDatum[7] = Unlockhash;
+				*(void**)PaintDatum = (void*)_CustomizePaintDatum_vtable;
+				PaintDatum->ThePart = SelectablePartFromDatum;
+				PaintDatum->UnlockBlurb = Unlockhash;
 			}
 			else
 			{
 				PaintDatum = 0;
 			}
-			pItemIndex = &SelectedPaints[_CustomizePaint[111]];
+			pItemIndex = &SelectedPaints[_CustomizePaint->TheFilter];
 			IsIndexInvalid = *pItemIndex == -1;
-			v38 = 0;
-			if (IsIndexInvalid && ActivePaint == *(DWORD**)(PaintDatum[6] + 12))
+			if (IsIndexInvalid && ActivePaint == PaintDatum->ThePart->ThePart)
 				*pItemIndex = i;
-			ArrayScroller_AddDatum((_CustomizePaint + 136), PaintDatum);
-			ArraySlot = (DWORD*)ArrayScroller_GetSlotAt((_CustomizePaint + 136), i);
-			if (ArraySlot)
+			ArrayScroller_AddDatum(&_CustomizePaint->ThePaints, PaintDatum);
+			TheArraySlot = (ArraySlot*)ArrayScroller_GetSlotAt(&_CustomizePaint->ThePaints, i);
+			if (TheArraySlot)
 			{
-				PaintPart = *(DWORD**)(PaintDatum[6] + 12);
+				PaintPart = PaintDatum->ThePart->ThePart;
 				if (PaintPart)
 				{
 					r = CarPart_GetAppliedAttributeIParam(PaintPart, CT_bStringHash("DISPRED"), CarPart_GetAppliedAttributeIParam(PaintPart, CT_bStringHash("RED"), 0));
@@ -457,39 +439,32 @@ void __fastcall CustomizePaint_BuildSwatchList(DWORD* _CustomizePaint, void* EDX
 					g = 0x80;
 					b = 0x80;
 				}
-				FEngSetColor_obj((DWORD*)ArraySlot[3], b | ((g | ((r | 0xFFFFFF00) << 8)) << 8));
+				FEngSetColor_obj(TheArraySlot->FEngObject, b | ((g | ((r | 0xFFFFFF00) << 8)) << 8));
 			}
 			++i;
 		}
 		else                                        // remove from list
 		{
-			pl_itm_nxt = (DWORD*)*PartList[0];
-			pl_itm = PartList[0];
-			pl_itm_prv = (DWORD*)PartList[0][1];
-			*pl_itm_prv = *PartList[0];
-			pl_itm_nxt[1] = (DWORD)pl_itm_prv;
-			if (pl_itm != (DWORD*)4)
-				(*(void(__thiscall**)(DWORD*, int)) * (pl_itm - 1))(pl_itm - 1, 1);
+			delete PartList.RemoveHead(); // game's virtual deleting destructor
 		}
 	}
 	if (*(int*)_Showcase_FromIndex)
 	{
-		SelectedPaints[_CustomizePaint[111]] = *(int*)_Showcase_FromIndex - 1;
-		ArrayScroller_SetInitialPosition((_CustomizePaint + 136), *(int*)_Showcase_FromIndex - 1);
+		SelectedPaints[_CustomizePaint->TheFilter] = *(int*)_Showcase_FromIndex - 1;
+		ArrayScroller_SetInitialPosition(&_CustomizePaint->ThePaints, *(int*)_Showcase_FromIndex - 1);
 		*(int*)_Showcase_FromIndex = 0;
 	}
 	else
 	{
-		InitialPosition = (DWORD)&SelectedPaints[_CustomizePaint[111]];
+		InitialPosition = (DWORD)&SelectedPaints[_CustomizePaint->TheFilter];
 		if (*(DWORD*)InitialPosition == -1)
 			*(DWORD*)InitialPosition = 0;
 		ArrayScroller_SetInitialPosition(
-			(_CustomizePaint + 136),
-			SelectedPaints[_CustomizePaint[111]]);
+			&_CustomizePaint->ThePaints,
+			SelectedPaints[_CustomizePaint->TheFilter]);
 	}
-	(*(void(__thiscall**)(DWORD*))(*_CustomizePaint + 12))(_CustomizePaint);// RefreshHeader
-	v38 = -1;
-	bTList_SelectablePart_dtor((int**)PartList);
+	((void(__thiscall**)(CustomizePaint*))_CustomizePaint->vtable)[3](_CustomizePaint);// +12 RefreshHeader
+	PartList.DeleteAllElements(); // was bTList_SelectablePart_dtor (0x7B3F00), same behaviour
 }
 
 int GetPaintIDFromType(DWORD PaintTypeHash)
@@ -619,25 +594,25 @@ int GetNextAvailablePaintIDFromType(int CurrID, int MinID, int CarSlotID, int Di
 	return loc;
 }
 
-void __fastcall CustomizePaint_ScrollFilters(DWORD* _CustomizePaint, void* EDX_Unused, int direction)
+void __fastcall CustomizePaint_ScrollFilters(CustomizePaint* _CustomizePaint, void* EDX_Unused, int direction)
 {
 	int Min = 0; // ebx
 	int Max = 0; // ebx
-	DWORD* CurrentPaintSelectablePart; // edi
-	DWORD* NewSelectablePart; // edi
-	DWORD* SelectedPart; // eax MAPDST
+	SelectablePart* CurrentPaintSelectablePart; // edi
+	SelectablePart* NewSelectablePart; // edi
+	SelectablePart* SelectedPart; // eax MAPDST
 	int PaintScrollerIndex; // edi
-	DWORD* CustomizePaintDatum; // eax
-	DWORD* CustomizePaintDatumOffset; // eax
+	CustomizePaintDatum* CurrentPaintDatum; // eax
+	bNode* CurrentPaintDatumNode; // eax
 	DWORD PaintLocation; // eax
 	unsigned int CarSlotID; // [esp-4h] [ebp-20h]
 
 	// Get CarType Info
-	void* FECarRecord = *(void**)_FECarRecord;
-	int CarTypeID = FECarRecord_GetType(FECarRecord);
+	FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+	int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
 	// Get CarSlotID
-	switch (_CustomizePaint[82])
+	switch (_CustomizePaint->Category)
 	{
 		case MenuID::Customize_Visual_Paint:
 				CarSlotID = CARSLOTID_BASE_PAINT;
@@ -647,12 +622,12 @@ void __fastcall CustomizePaint_ScrollFilters(DWORD* _CustomizePaint, void* EDX_U
 				break;
 	}
 
-	if (_CustomizePaint[82] == MenuID::Customize_Visual_Paint || _CustomizePaint[82] == MenuID::Customize_Visual_RimPaint) // Body & Rim Paint
+	if (_CustomizePaint->Category == MenuID::Customize_Visual_Paint || _CustomizePaint->Category == MenuID::Customize_Visual_RimPaint) // Body & Rim Paint
 	{
 		Min = (UnifyPaints || CarConfigs[CarTypeID].Visual.PaintCustom) ? 0 : 1;
 		Max = PaintGroups.size() - 1;
 
-		PaintScrollerIndex = _CustomizePaint[111];
+		PaintScrollerIndex = _CustomizePaint->TheFilter;
 
 		if (GetNumAvailablePaintIDFromType(Min, CarSlotID) > 1)
 		{
@@ -665,28 +640,28 @@ void __fastcall CustomizePaint_ScrollFilters(DWORD* _CustomizePaint, void* EDX_U
 
 		// Vinyl Paint
 		Min = 0;
-		Max = _CustomizePaint[184] - 1;
-		if (_CustomizePaint[184] != 1)
+		Max = _CustomizePaint->NumRemapColors - 1;
+		if (_CustomizePaint->NumRemapColors != 1)
 		{
-			CurrentPaintSelectablePart = SelectedPaintParts[_CustomizePaint[111]];
-			if ((DWORD*)(*(int(__thiscall**)(DWORD*))(*_CustomizePaint + 20))(_CustomizePaint) != CurrentPaintSelectablePart)
+			CurrentPaintSelectablePart = SelectedPaintParts[_CustomizePaint->TheFilter];
+			if (CustomizePaint_GetSelectedPart(_CustomizePaint) != CurrentPaintSelectablePart)
 			{
 				if (CurrentPaintSelectablePart)
-0					(*(void(__thiscall**)(DWORD*, int)) * CurrentPaintSelectablePart)(CurrentPaintSelectablePart, 1);
-				NewSelectablePart = (DWORD*)j_malloc(0x2Cu);
+					delete CurrentPaintSelectablePart; // game's virtual deleting destructor
+				NewSelectablePart = (SelectablePart*)j_malloc(sizeof(SelectablePart));
 				if (NewSelectablePart)
 				{
-					SelectedPart = (DWORD*)(*(int(__thiscall**)(DWORD*))(*_CustomizePaint + 20))(_CustomizePaint);
+					SelectedPart = CustomizePaint_GetSelectedPart(_CustomizePaint);
 					SelectablePart_copy(NewSelectablePart, SelectedPart);
 				}
 				else
 				{
 					NewSelectablePart = 0;
 				}
-				SelectedPaintParts[_CustomizePaint[111]] = NewSelectablePart;
+				SelectedPaintParts[_CustomizePaint->TheFilter] = NewSelectablePart;
 			}
 
-			PaintScrollerIndex = _CustomizePaint[111];
+			PaintScrollerIndex = _CustomizePaint->TheFilter;
 
 			if (direction == -1)
 			{
@@ -698,17 +673,17 @@ void __fastcall CustomizePaint_ScrollFilters(DWORD* _CustomizePaint, void* EDX_U
 			}
 		}
 	}
-	
-	if (PaintScrollerIndex != _CustomizePaint[111])
+
+	if (PaintScrollerIndex != _CustomizePaint->TheFilter)
 	{
-		CustomizePaintDatum = (DWORD*)_CustomizePaint[142];
-		if (CustomizePaintDatum)
-			CustomizePaintDatumOffset = CustomizePaintDatum + 1;
+		CurrentPaintDatum = (CustomizePaintDatum*)_CustomizePaint->ThePaints.currentDatum;
+		if (CurrentPaintDatum)
+			CurrentPaintDatumNode = (bNode*)CurrentPaintDatum;
 		else
-			CustomizePaintDatumOffset = 0;
-		SelectedPaints[_CustomizePaint[111]] = bList_TraversebList(_CustomizePaint + 140, CustomizePaintDatumOffset) - 1;
-		PaintLocation = _CustomizePaint[82] - MenuID::Customize_Visual_Paint;
-		_CustomizePaint[111] = PaintScrollerIndex;
+			CurrentPaintDatumNode = 0;
+		SelectedPaints[_CustomizePaint->TheFilter] = bList_TraversebList(&_CustomizePaint->ThePaints.data, CurrentPaintDatumNode) - 1;
+		PaintLocation = _CustomizePaint->Category - MenuID::Customize_Visual_Paint;
+		_CustomizePaint->TheFilter = PaintScrollerIndex;
 		if (!PaintLocation || PaintLocation == 2) // Body or Rim Paint
 		{
 			//CarSlotID = *(DWORD*)((*(int(__thiscall**)(DWORD*))(*_CustomizePaint + 20))(_CustomizePaint) + 16); // GetSelectedPart
@@ -718,104 +693,104 @@ void __fastcall CustomizePaint_ScrollFilters(DWORD* _CustomizePaint, void* EDX_U
 		{
 			CustomizePaint_BuildSwatchList(_CustomizePaint, EDX_Unused, PaintScrollerIndex + 79);
 		}
-		(*(void(__thiscall**)(DWORD*))(*_CustomizePaint + 12))(_CustomizePaint);
+		((void(__thiscall**)(CustomizePaint*))_CustomizePaint->vtable)[3](_CustomizePaint); // +12 RefreshHeader
 	}
 }
 
-void __fastcall CustomizePaint_AddVinylAndColorsToCart(DWORD* _CustomizePaint, void* EDX_Unused)
+void __fastcall CustomizePaint_AddVinylAndColorsToCart(CustomizePaint* _CustomizePaint, void* EDX_Unused)
 {
 	int CurrLayer = 0; // edi
-	DWORD** VinylSelectablePartRef; // esi
+	SelectablePart** VinylSelectablePartRef; // esi
 
-	CarCustomizeManager_AddToCart((DWORD*)_gCarCustomizeManager, (DWORD*)dword_9BA080);
+	CarCustomizeManager_AddToCart(gCarCustomizeManager, gCarCustomizeManager->TheTempColoredPart);
 
 	VinylSelectablePartRef = SelectedPaintParts;
 	do
 	{
-		if (CurrLayer < (int)_CustomizePaint[184] && *VinylSelectablePartRef)
-			CarCustomizeManager_AddToCart((DWORD*)_gCarCustomizeManager, *VinylSelectablePartRef);
+		if (CurrLayer < _CustomizePaint->NumRemapColors && *VinylSelectablePartRef)
+			CarCustomizeManager_AddToCart(gCarCustomizeManager, *VinylSelectablePartRef);
 		if (*VinylSelectablePartRef)
-			(**(void(__thiscall***)(DWORD*, int)) * VinylSelectablePartRef)(*VinylSelectablePartRef, 1);
+			delete *VinylSelectablePartRef; // game's virtual deleting destructor
 		*VinylSelectablePartRef = 0;
 		Showcase_FromColor[CurrLayer++] = 0;
 		++VinylSelectablePartRef;
 	} while (CurrLayer < 4);
 }
 
-void __fastcall CustomizePaint_NotificationMessage(DWORD* _CustomizePaint, void* EDX_Unused, DWORD MessageHash, DWORD* FEObject, DWORD param1, DWORD param2)
+void __fastcall CustomizePaint_NotificationMessage(CustomizePaint* _CustomizePaint, void* EDX_Unused, DWORD MessageHash, FEObject* FEObject, DWORD param1, DWORD param2)
 {
-	DWORD* CurrentPaintSelectablePart; // ecx
-	DWORD* NewSelectablePart; // edi
-	DWORD* SelectedPart; // eax MAPDST
+	SelectablePart* CurrentPaintSelectablePart; // ecx
+	SelectablePart* NewSelectablePart; // edi
+	SelectablePart* SelectedPart; // eax MAPDST
 	int CurrVinylLayer; // edi
-	DWORD* i; // ebx
-	DWORD* ActivePart; // eax
-	DWORD* PartInCart; // eax MAPDST
-	int* ShowcaseFromColorRef; // edi
-	DWORD* CustomizePaintDatum; // eax
-	DWORD* CustomizePaintDatumOffset; // eax
-	DWORD* SelectedPartRef; // esi MAPDST
+	SelectablePart** i; // ebx
+	CarPart* ActivePart; // eax
+	SelectablePart* PartInCart; // eax MAPDST
+	SelectablePart** ShowcaseFromColorRef; // edi
+	CustomizePaintDatum* CurrentPaintDatum; // eax
+	bNode* CurrentPaintDatumNode; // eax
+	SelectablePart** SelectedPartRef; // esi MAPDST
 	int num; // edi
 
-	int MenuID = _CustomizePaint[82]; // eax MAPDST
+	int MenuID = _CustomizePaint->Category; // eax MAPDST
 
 	if (MessageHash != 0x9120409E && MessageHash != 0xB5971BF1) // !PAD_LEFT && !PAD_RIGHT
 	{
 		CustomizationScreen_NotificationMessage(_CustomizePaint, MessageHash, FEObject, param1, param2);
 	}
 
-	(*(void(__thiscall**)(DWORD*, DWORD, DWORD*, DWORD, DWORD))(_CustomizePaint[136] + 4))(_CustomizePaint + 136, MessageHash, FEObject, param1, param2);
+	((void(__thiscall**)(ArrayScroller*, DWORD, struct FEObject*, DWORD, DWORD))_CustomizePaint->ThePaints.vtable)[1](&_CustomizePaint->ThePaints, MessageHash, FEObject, param1, param2); // +4 ArrayScroller::NotificationMessage
 
 	switch (MessageHash)
 	{
 	case 0x5A928018: // Unk (Remove from cart??)
-		PartInCart = (DWORD*)(*(int(__thiscall**)(DWORD*))(*_CustomizePaint + 24))(_CustomizePaint);
-		if (PartInCart && !CarCustomizeManager_IsPartInCart((DWORD*)_gCarCustomizeManager, PartInCart))
+		PartInCart = ((SelectablePart * (__thiscall**)(CustomizePaint*))_CustomizePaint->vtable)[6](_CustomizePaint); // +24 CustomizationScreen::FindInCartPart
+		if (PartInCart && !CarCustomizeManager_IsPartInCart(gCarCustomizeManager, PartInCart))
 		{
-			PartInCart[8] &= 0xFu;
+			PartInCart->PartState = (eCustomizePartState)(PartInCart->PartState & 0xFu);
 		}
-		(*(void(__thiscall**)(DWORD*))(*_CustomizePaint + 12))(_CustomizePaint);
+		((void(__thiscall**)(CustomizePaint*))_CustomizePaint->vtable)[3](_CustomizePaint); // +12 RefreshHeader
 		break;
 
 	case 0x406415E3: // PAD_ACCEPT
-		if (bList_TraversebList(_CustomizePaint + 140, 0) <= 0) return;
-		if (MenuID == MenuID::Customize_Visual_Paint || MenuID == MenuID::Customize_Visual_RimPaint) 
+		if (bList_TraversebList(&_CustomizePaint->ThePaints.data, 0) <= 0) return;
+		if (MenuID == MenuID::Customize_Visual_Paint || MenuID == MenuID::Customize_Visual_RimPaint)
 			CustomizationScreen_NotificationMessage(_CustomizePaint, MessageHash, FEObject, param1, param2);
 		else // Vinyl paint
 		{
-			CurrentPaintSelectablePart = (DWORD*)SelectedPaintParts[_CustomizePaint[111]];
+			CurrentPaintSelectablePart = SelectedPaintParts[_CustomizePaint->TheFilter];
 			if (CurrentPaintSelectablePart)
-				(*(void(__thiscall**)(DWORD*, int)) * CurrentPaintSelectablePart)(CurrentPaintSelectablePart, 1);
-			NewSelectablePart = (DWORD*)j_malloc(0x2Cu);
+				delete CurrentPaintSelectablePart; // game's virtual deleting destructor
+			NewSelectablePart = (SelectablePart*)j_malloc(sizeof(SelectablePart));
 			if (NewSelectablePart)
 			{
-				SelectedPart = (DWORD*)(*(int(__thiscall**)(DWORD*))(*_CustomizePaint + 20))(_CustomizePaint);
+				SelectedPart = CustomizePaint_GetSelectedPart(_CustomizePaint);
 				SelectablePart_copy(NewSelectablePart, SelectedPart);
 			}
 			else
 			{
 				NewSelectablePart = 0;
 			}
-			SelectedPaintParts[_CustomizePaint[111]] = NewSelectablePart;
-			if ((DWORD)CarCustomizeManager_GetActivePartFromSlot((DWORD*)_gCarCustomizeManager, CARSLOTID_VINYL_LAYER0) == *(DWORD*)(dword_9BA080 + 12))
+			SelectedPaintParts[_CustomizePaint->TheFilter] = NewSelectablePart;
+			if ((CarPart*)CarCustomizeManager_GetActivePartFromSlot(gCarCustomizeManager, CARSLOTID_VINYL_LAYER0) == gCarCustomizeManager->TheTempColoredPart->ThePart)
 			{
 				CurrVinylLayer = 0;
-				if ((int)_CustomizePaint[184] <= 0)
+				if (_CustomizePaint->NumRemapColors <= 0)
 					return;
-				for (i = (DWORD*)SelectedPaintParts; ; ++i)
+				for (i = SelectedPaintParts; ; ++i)
 				{
-					ActivePart = CarCustomizeManager_GetActivePartFromSlot((DWORD*)_gCarCustomizeManager, CurrVinylLayer + CARSLOTID_VINYL_COLOUR0_0);
+					ActivePart = CarCustomizeManager_GetActivePartFromSlot(gCarCustomizeManager, CurrVinylLayer + CARSLOTID_VINYL_COLOUR0_0);
 					if (*i)
 					{
-						if (ActivePart != *(DWORD**)(*i + 12))
+						if (ActivePart != (*i)->ThePart)
 							break;
 					}
-					if (++CurrVinylLayer >= _CustomizePaint[184])
+					if ((DWORD)++CurrVinylLayer >= (DWORD)_CustomizePaint->NumRemapColors)
 						return;
 				}
 			}
 			CustomizePaint_AddVinylAndColorsToCart(_CustomizePaint, EDX_Unused);
-			cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizePartsPkg, MenuID | (_CustomizePaint[83] << 16), 0, 0);
+			cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizePartsPkg, MenuID | (_CustomizePaint->FromCategory << 16), 0, 0);
 		}
 		break;
 
@@ -831,26 +806,26 @@ void __fastcall CustomizePaint_NotificationMessage(DWORD* _CustomizePaint, void*
 	case 0x72619778: // PAD_UP
 	case 0x9120409E: // PAD_LEFT
 	case 0xB5971BF1: // PAD_RIGHT
-		(*(void(__thiscall**)(DWORD*))(*_CustomizePaint + 12))(_CustomizePaint);
+		((void(__thiscall**)(CustomizePaint*))_CustomizePaint->vtable)[3](_CustomizePaint); // +12 RefreshHeader
 		break;
 
 	case 0xC519BFBF: // PAD_BUTTON0
-		*(int*)_Showcase_FromFilter = _CustomizePaint[111];
-		CustomizePaintDatum = (DWORD*)_CustomizePaint[142];
-		if (CustomizePaintDatum)
-			CustomizePaintDatumOffset = CustomizePaintDatum + 1;
+		*(int*)_Showcase_FromFilter = _CustomizePaint->TheFilter;
+		CurrentPaintDatum = (CustomizePaintDatum*)_CustomizePaint->ThePaints.currentDatum;
+		if (CurrentPaintDatum)
+			CurrentPaintDatumNode = (bNode*)CurrentPaintDatum;
 		else
-			CustomizePaintDatumOffset = 0;
-		*(int*)_Showcase_FromIndex = bList_TraversebList(_CustomizePaint + 140, CustomizePaintDatumOffset);
+			CurrentPaintDatumNode = 0;
+		*(int*)_Showcase_FromIndex = bList_TraversebList(&_CustomizePaint->ThePaints.data, CurrentPaintDatumNode);
 		for (int i = 0; i < MaximumPaintBrandCount; i++) Showcase_FromColor[i] = SelectedPaintParts[i];
 		break;
 
 	case 0xCF91AACD:
-		SelectedPartRef = (DWORD*)SelectedPaintParts;
+		SelectedPartRef = SelectedPaintParts;
 
 		for (int i = 0; i < 4; i++)
 		{
-			if (*SelectedPartRef) (**(void(__thiscall***)(DWORD, int)) * SelectedPartRef)(*SelectedPartRef, 1);
+			if (*SelectedPartRef) delete *SelectedPartRef; // game's virtual deleting destructor
 			*SelectedPartRef = 0;
 			++SelectedPartRef;
 		}
@@ -859,50 +834,51 @@ void __fastcall CustomizePaint_NotificationMessage(DWORD* _CustomizePaint, void*
 	case 0x911AB364: // PAD_BACK
 		if (MenuID == MenuID::Customize_Visual_Paint || MenuID == MenuID::Customize_Visual_RimPaint) // Body or rim paint
 		{
-			cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizeSubPkg, _CustomizePaint[83] | (MenuID << 16), 0, 0);
+			cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizeSubPkg, _CustomizePaint->FromCategory | (MenuID << 16), 0, 0);
 		}
 		else // Vinyl
 		{
-			ShowcaseFromColorRef = (int*)Showcase_FromColor;
-			SelectedPartRef = (DWORD*)SelectedPaintParts;
+			ShowcaseFromColorRef = Showcase_FromColor;
+			SelectedPartRef = SelectedPaintParts;
 
 			for (int i = 0; i < 4; i++)
 			{
-				if (*SelectedPartRef) (**(void(__thiscall***)(DWORD, int)) * SelectedPartRef)(*SelectedPartRef, 1);
+				if (*SelectedPartRef) delete *SelectedPartRef; // game's virtual deleting destructor
 				*SelectedPartRef = 0;
 				*ShowcaseFromColorRef++ = 0;
 				++SelectedPartRef;
 			}
 
-			CarCustomizeManager_ResetPreview((DWORD*)_gCarCustomizeManager);
-			cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizePartsPkg, MenuID | (_CustomizePaint[83] << 16), 0, 0);
+			CarCustomizeManager_ResetPreview(gCarCustomizeManager);
+			cFEng_QueuePackageSwitch(*(DWORD**)cFEng_mInstance, *(char**)g_pCustomizePartsPkg, MenuID | (_CustomizePaint->FromCategory << 16), 0, 0);
 		}
 		break;
 	}
 }
 
-void __fastcall CustomizePaint_SetupVinylColor(DWORD* _CustomizePaint, void* EDX_Unused)
+void __fastcall CustomizePaint_SetupVinylColor(CustomizePaint* _CustomizePaint, void* EDX_Unused)
 {
 	int CarSlotID; // eax MAPDST
 	signed int NumRemapColors; // eax
-	DWORD* ArrowL; // eax
-	DWORD* ArrowR; // eax
-	DWORD* ShowcaseFromColorRef; // ecx
-	DWORD* SelectedPartRef; // ebp
-	DWORD* PartInCart; // eax
-	DWORD* InstalledPart; // esi
-	DWORD* CustomizationRecord; // esi
+	FEObject* ArrowL; // eax
+	FEObject* ArrowR; // eax
+	SelectablePart** ShowcaseFromColorRef; // ecx
+	SelectablePart** SelectedPartRef; // ebp
+	ShoppingCartItem* PartInCart; // eax
+	CarPart* InstalledPart; // esi
+	FECustomizationRecord* CustomizationRecord; // esi
 	int CarTypeID; // eax
-	DWORD* TheSelectablePart; // eax
+	SelectablePart* TheSelectablePart; // eax
 	char UpgradeLevel; // cl
 	bool v15; // zf
 	int num; // [esp+14h] [ebp-30h]
 	DWORD ASelectablePart[11]; // [esp+18h] [ebp-2Ch] BYREF
+	SelectablePart* TempSelectablePart = (SelectablePart*)ASelectablePart; // raw storage, no C++ ctor/dtor
 
 	CarSlotID = CARSLOTID_VINYL_COLOUR0_0;
 
-	DWORD* FEDatabase = *(DWORD**)_FEDatabase;
-	void* FECarRecord = *(void**)_FECarRecord;
+	cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
+	FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
 
 	if (*(int*)_Showcase_FromFilter != -1)
 	{
@@ -912,22 +888,22 @@ void __fastcall CustomizePaint_SetupVinylColor(DWORD* _CustomizePaint, void* EDX
 	}
 
 	CustomizePaint_BuildSwatchList(_CustomizePaint, EDX_Unused, CarSlotID);
-	NumRemapColors = CarPart_GetAppliedAttributeUParam(*(DWORD**)(dword_9BA080 + 12), 0x6212682B, 0); // NUMREMAPCOLOURS
-	_CustomizePaint[184] = NumRemapColors;
+	NumRemapColors = CarPart_GetAppliedAttributeUParam(gCarCustomizeManager->TheTempColoredPart->ThePart, 0x6212682B, 0); // NUMREMAPCOLOURS
+	_CustomizePaint->NumRemapColors = NumRemapColors;
 	if (NumRemapColors > 1)
 	{
-		cFEng_QueuePackageMessage(*(DWORD**)cFEng_mInstance, 0x1A7240F3, (const char*)_CustomizePaint[4], 0);
+		cFEng_QueuePackageMessage(*(DWORD**)cFEng_mInstance, 0x1A7240F3, _CustomizePaint->PackageFilename, 0);
 	}
 	else
 	{
-		ArrowL = FEngFindObject((const char*)_CustomizePaint[4], 0x2C3CC2D3);
+		ArrowL = FEngFindObject(_CustomizePaint->PackageFilename, 0x2C3CC2D3);
 		FEngSetInvisible(ArrowL);
-		ArrowR = FEngFindObject((const char*)_CustomizePaint[4], 0x53639A10);
+		ArrowR = FEngFindObject(_CustomizePaint->PackageFilename, 0x53639A10);
 		FEngSetInvisible(ArrowR);
 	}
-	ShowcaseFromColorRef = (DWORD*)Showcase_FromColor;
+	ShowcaseFromColorRef = Showcase_FromColor;
 	CarSlotID = CARSLOTID_VINYL_COLOUR0_0;
-	SelectedPartRef = (DWORD*)SelectedPaintParts;
+	SelectedPartRef = SelectedPaintParts;
 	num = 4;
 	do
 	{
@@ -938,43 +914,43 @@ void __fastcall CustomizePaint_SetupVinylColor(DWORD* _CustomizePaint, void* EDX
 		}
 		else
 		{
-			ASelectablePart[0] = (DWORD)SelectablePart_vtable;
-			ASelectablePart[3] = 0;
-			ASelectablePart[4] = CarSlotID;
-			ASelectablePart[5] = 0;
-			ASelectablePart[6] = 7;
-			*((BYTE*)ASelectablePart + 28) = 0;
-			ASelectablePart[8] = 1;
-			ASelectablePart[9] = 0;
-			*((BYTE*)ASelectablePart + 40) = 0;
-			PartInCart = (DWORD*)CarCustomizeManager_IsPartTypeInCart((DWORD*)_gCarCustomizeManager, ASelectablePart);
+			*(void**)TempSelectablePart = (void*)SelectablePart_vtable;
+			TempSelectablePart->ThePart = 0;
+			TempSelectablePart->CarSlotID = CarSlotID;
+			TempSelectablePart->UpgradeLevel = 0;
+			TempSelectablePart->PhysicsType = PUT_MAX;
+			TempSelectablePart->PerformancePkg = 0;
+			TempSelectablePart->PartState = CPS_AVAILABLE;
+			TempSelectablePart->Price = 0;
+			TempSelectablePart->JunkmanPart = 0;
+			PartInCart = (ShoppingCartItem*)CarCustomizeManager_IsPartTypeInCart(gCarCustomizeManager, TempSelectablePart);
 
 			if (PartInCart)
 			{
-				InstalledPart = *(DWORD**)(PartInCart[3] + 12);
+				InstalledPart = PartInCart->ToBuy->ThePart;
 			}
 			else
 			{
-				CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle((DWORD*)(*((DWORD*)FEDatabase + 4) + 0x414), *((BYTE*)FECarRecord + 16));
-				CarTypeID = FECarRecord_GetType(FECarRecord);
-				InstalledPart = FECustomizationRecord_GetInstalledPart(CustomizationRecord, CarTypeID, CarSlotID);
+				CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle(FEDatabase->CurrentUserProfiles[0]->GetPlayersCarStable(), TheFECarRecord->Customization);
+				CarTypeID = FECarRecord_GetType(TheFECarRecord);
+				InstalledPart = (CarPart*)FECustomizationRecord_GetInstalledPart(CustomizationRecord, CarTypeID, CarSlotID);
 			}
 			if (InstalledPart)
 			{
-				TheSelectablePart = (DWORD*)j_malloc(0x2Cu);
+				TheSelectablePart = (SelectablePart*)j_malloc(sizeof(SelectablePart));
 				if (TheSelectablePart)
 				{
-					UpgradeLevel = *((BYTE*)InstalledPart + 5) >> 5;
-					*TheSelectablePart = SelectablePart_vtable;
-					TheSelectablePart[3] = (DWORD)InstalledPart;
-					TheSelectablePart[4] = CarSlotID;
-					TheSelectablePart[5] = UpgradeLevel;
-					TheSelectablePart[6] = 7;
-					*((BYTE*)TheSelectablePart + 28) = 0;
-					TheSelectablePart[8] = 1;
-					TheSelectablePart[9] = 0;
-					*((BYTE*)TheSelectablePart + 40) = 0;
-					*SelectedPartRef = (DWORD)TheSelectablePart;
+					UpgradeLevel = InstalledPart->GroupNumber_UpgradeLevel >> 5;
+					*(void**)TheSelectablePart = (void*)SelectablePart_vtable;
+					TheSelectablePart->ThePart = InstalledPart;
+					TheSelectablePart->CarSlotID = CarSlotID;
+					TheSelectablePart->UpgradeLevel = UpgradeLevel;
+					TheSelectablePart->PhysicsType = PUT_MAX;
+					TheSelectablePart->PerformancePkg = 0;
+					TheSelectablePart->PartState = CPS_AVAILABLE;
+					TheSelectablePart->Price = 0;
+					TheSelectablePart->JunkmanPart = 0;
+					*SelectedPartRef = TheSelectablePart;
 				}
 				else
 				{
@@ -997,22 +973,23 @@ void __fastcall CustomizePaint_SetupVinylColor(DWORD* _CustomizePaint, void* EDX
 }
 
 
-void __fastcall CustomizePaint_Setup(DWORD * _CustomizePaint, void* EDX_Unused)
+
+void __fastcall CustomizePaint_Setup(CustomizePaint* _CustomizePaint, void* EDX_Unused)
 {
-	DWORD* L1Btn; // eax
-	DWORD* R1Btn; // eax
-	DWORD* NewArraySlot; // ebp
-	DWORD* PaintSlot; // eax
-	const char* FEPackageName = (const char*)_CustomizePaint[4];
+	FEImage* L1Btn; // eax
+	FEImage* R1Btn; // eax
+	ArraySlot* NewArraySlot; // ebp
+	ArraySlot* PaintSlot; // eax
+	const char* FEPackageName = _CustomizePaint->PackageFilename;
 	DWORD ColorObjHash; // eax
-	DWORD* ColorObj; // eax
-	DWORD MenuID = _CustomizePaint[82];
-	DWORD* ArrowL; // eax
-	DWORD* ArrowR; // eax
+	FEImage* ColorObj; // eax
+	DWORD MenuID = _CustomizePaint->Category;
+	FEObject* ArrowL; // eax
+	FEObject* ArrowR; // eax
 
 	// Get CarType Info
-	void* FECarRecord = *(void**)_FECarRecord;
-	int CarTypeID = FECarRecord_GetType(FECarRecord);
+	FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+	int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
 	L1Btn = FEngFindImage(FEPackageName, 0x91C4A50u);
 	FEngSetButtonTexture(L1Btn, 0x5BC);
@@ -1021,15 +998,15 @@ void __fastcall CustomizePaint_Setup(DWORD * _CustomizePaint, void* EDX_Unused)
 
 	for (int i = 1; i <= 80; ++i)
 	{
-		NewArraySlot = (DWORD*)j_malloc(0x14u);
+		NewArraySlot = (ArraySlot*)j_malloc(sizeof(ArraySlot));
 		PaintSlot = 0;
 		if (NewArraySlot)
 		{
 			ColorObjHash = FEngHashString("COLOR_%d", i);
 			ColorObj = FEngFindImage(FEPackageName, ColorObjHash);
-			PaintSlot = ArraySlot_ArraySlot(NewArraySlot, ColorObj);
+			PaintSlot = (ArraySlot*)ArraySlot_ArraySlot(NewArraySlot, ColorObj);
 		}
-		ArrayScroller_AddSlot(_CustomizePaint + 136, PaintSlot);
+		ArrayScroller_AddSlot(&_CustomizePaint->ThePaints, PaintSlot);
 	}
 
 	/*
@@ -1044,20 +1021,20 @@ void __fastcall CustomizePaint_Setup(DWORD * _CustomizePaint, void* EDX_Unused)
 	}
 
 	if (*(int*)_Showcase_FromFilter != -1)
-		_CustomizePaint[111] = *(int*)_Showcase_FromFilter;
+		_CustomizePaint->TheFilter = *(int*)_Showcase_FromFilter;
 
 	if (MenuID > MenuID::Customize_Visual_RimPaint) // Vinyls
 	{
 		if (MenuID >= MenuID::Customize_Vinyls_First && MenuID <= MenuID::Customize_Vinyls_Last)
 		{
-			_CustomizePaint[87] = CarConfigs[CarTypeID].Names.VisualVinylsColor;         // CO_VINYL_COLOR
+			_CustomizePaint->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.VisualVinylsColor;         // CO_VINYL_COLOR
 			CustomizePaint_SetupVinylColor(_CustomizePaint, EDX_Unused);
 		}
 	}
 	else if (MenuID == MenuID::Customize_Visual_RimPaint) // Rim Paint
 	{
 		cFEng_QueuePackageMessage(*(DWORD**)cFEng_mInstance, 0x1A7240F3, FEPackageName, 0);
-		_CustomizePaint[87] = CarConfigs[CarTypeID].Names.VisualRimPaint;           // CO_RIM_PAINT
+		_CustomizePaint->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.VisualRimPaint;           // CO_RIM_PAINT
 		/*ArrowL = FEngFindObject(FEPackageName, 0x2C3CC2D3);
 		FEngSetInvisible(ArrowL);
 		ArrowR = FEngFindObject(FEPackageName, 0x53639A10);
@@ -1067,10 +1044,10 @@ void __fastcall CustomizePaint_Setup(DWORD * _CustomizePaint, void* EDX_Unused)
 	else if (MenuID == MenuID::Customize_Visual_Paint) // Body Paint
 	{
 		cFEng_QueuePackageMessage(*(DWORD**)cFEng_mInstance, 0x1A7240F3, FEPackageName, 0);
-		_CustomizePaint[87] = CarConfigs[CarTypeID].Names.VisualPaint;            // CO_PAINT
+		_CustomizePaint->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.VisualPaint;            // CO_PAINT
 		CustomizePaint_BuildSwatchList(_CustomizePaint, EDX_Unused, CARSLOTID_BASE_PAINT);
 	}
 	*(int*)_Showcase_FromFilter = -1;
-	*((BYTE*)_CustomizePaint + 283) = 1;
-	(*(int(__thiscall**)(DWORD*))(*_CustomizePaint + 12))(_CustomizePaint);
+	_CustomizePaint->Options.bInitialized = 1;
+	((int(__thiscall**)(CustomizePaint*))_CustomizePaint->vtable)[3](_CustomizePaint); // +12 RefreshHeader
 }

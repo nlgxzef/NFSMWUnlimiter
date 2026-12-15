@@ -5,21 +5,7 @@
 
 #define _HudResourceManager_mCustIndex 0x8F3C44
 
-struct HudResourceManager
-{
-	enum HudResourceLoadStates : __int32
-	{
-		HRM_NOT_LOADED = 0x0,
-		HRM_LOADING_IN_PROGRESS = 0x1,
-		HRM_LOADED = 0x2,
-		HRM_UNLOADING_IN_PROGRESS = 0x3,
-	};
-
-	DWORD* _vptr_HudResourceManager;
-	HudResourceManager::HudResourceLoadStates mHudResourcesState;
-	ResourceFile* pHudTextures;
-	
-};
+#include "HudResourceManagerStruct.h"
 
 struct RedlineEntry
 {
@@ -84,9 +70,9 @@ void HudResourceManager_ChooseLoadableTextures(ePlayerHudType hudType, int* text
 	Attrib_Instance pveh, engine;
 	char buf[32];
 
-	DWORD* FEDatabase = *(DWORD**)_FEDatabase;
-	DWORD* UserProfile = (DWORD*)*((DWORD*)FEDatabase + 4);
-	FEPlayerCarDB* stable = (FEPlayerCarDB*)*((DWORD*)UserProfile + 414);
+	cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
+	UserProfile* _UserProfile = FEDatabase->CurrentUserProfiles[0];
+	FEPlayerCarDB* stable = _UserProfile->GetPlayersCarStable();
 	   // UserProfile->CareerSettings.CurrentCar
 
 	if (*(bool*)_SkipFE)
@@ -95,22 +81,22 @@ void HudResourceManager_ChooseLoadableTextures(ePlayerHudType hudType, int* text
 	}
 	else
 	{
-		DWORD* GRaceStatusfObj = *(DWORD**)GRaceStatus_fObj;
-		if (GRaceStatusfObj && GRaceStatusfObj[1625] == 2)
+		GRaceStatus* GRaceStatusfObj = *(GRaceStatus**)GRaceStatus_fObj;
+		if (GRaceStatusfObj && GRaceStatusfObj->mRaceContext == 2) // GRace::Context Career
 		{
-			CurrentCar = *((DWORD*)UserProfile + 0xA8 / 4);
+			CurrentCar = _UserProfile->TheCareerSettings.CurrentCar;
 		}
 		else
 		{
-			RaceSettings* QRS = (RaceSettings*)cFrontendDatabase_GetQuickRaceSettings(FEDatabase, FEDatabase[5]);
+			RaceSettings* QRS = (RaceSettings*)cFrontendDatabase_GetQuickRaceSettings(FEDatabase, FEDatabase->RaceMode);
 			CurrentCar = QRS->SelectedCar[0];
 		}
 
 		VehicleKey = stable->GetCarRecordByHandle(CurrentCar)->VehicleKey;
 	}
 
-	Attrib_Gen_pvehicle_pvehicle((DWORD*)&pveh, VehicleKey, 0, 0);
-	Attrib_Collection *AttributePointer = (Attrib_Collection*)Attrib_Instance_GetAttributePointer((DWORD*)&pveh, 0xF1F5FBC7, 0);
+	Attrib_Gen_pvehicle_pvehicle(&pveh, VehicleKey, 0, 0);
+	Attrib_Collection *AttributePointer = (Attrib_Collection*)Attrib_Instance_GetAttributePointer(&pveh, 0xF1F5FBC7, 0);
 	if (!AttributePointer) AttributePointer = (Attrib_Collection*)Attrib_DefaultDataArea(0xC);
 
 	Attrib_Instance_ctInstance(&engine, AttributePointer, 0, 0);
@@ -171,6 +157,23 @@ void HudResourceManager_ChooseLoadableTextures(ePlayerHudType hudType, int* text
 		);
 	}
 
-	Attrib_Instance_dtInstance((DWORD*)&engine);
-	Attrib_Instance_dtInstance((DWORD*)&pveh);
+	Attrib_Instance_dtInstance(&engine);
+	Attrib_Instance_dtInstance(&pveh);
+}
+
+
+// HudResourceManager::ChooseLoadableTextures (0x57C000) has an inlined car record lookup in the player's stable only.
+// Use the hooked lookup instead so Unlimiter stable cars (StockCarsHook) are found too.
+void __declspec(naked) HudResourceManager_ChooseLoadableTextures_StockCarsCodeCave()
+{
+	_asm
+	{
+		mov edx, dword ptr[eax + 0x10] // FEDatabase->CurrentUserProfiles[0]
+		add edx, 0x414 // ->PlayersCarStable
+		push esi // car handle
+		mov ecx, edx
+		call FEPlayerCarDB_GetCarRecordByHandle_Hook
+		push 0x57C08A // eax = car record
+		retn
+	}
 }

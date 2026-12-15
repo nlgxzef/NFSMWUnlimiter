@@ -23,6 +23,18 @@ bool IsHeli(int CarTypeID)
 	return CarTypeInfoArray[CarTypeID].IsHeli();
 }
 
+// The cop car used in NISes ([Main] NISCar, on for COPMIDSIZEINT)
+bool IsNISCar(int CarTypeID)
+{
+	return CarConfigs[CarTypeID].Main.NISCar;
+}
+
+// Cop cars get damage parts (VehiclePartDamageBehaviour), unless they're the NIS car or use the damage slots for customization
+bool CarHasDamageParts(int CarTypeID)
+{
+	return CarTypeInfoArray[CarTypeID].IsDamagableCop() && !CarConfigs[CarTypeID].Main.NISCar && !CarConfigs[CarTypeID].Main.UseDamageSlotsForCustomization;
+}
+
 bool IsTraffic(int CarTypeID)
 {
 	return CarTypeInfoArray[CarTypeID].IsTraffic();

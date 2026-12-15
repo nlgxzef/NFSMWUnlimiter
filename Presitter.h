@@ -3,11 +3,10 @@
 #include "stdio.h"
 #include "InGameFunctions.h"
 #include "GlobalVariables.h"
+#include "ProfileFiles.h"
 
-static injector::hook_back<HRESULT(WINAPI*)(HWND, int, HANDLE, DWORD, LPSTR)> hb_SHGetFolderPathA;
-static injector::hook_back<unsigned int(*)(char const*)> hb_rmdir;
-
-int Presitter_Delete(char const* Path)
+// Deletes the preset data of a profile (Path is the profile folder)
+void Presitter_Delete(char const* Path)
 {
 	char PresetFolderPath[MAX_PATH];
 	char PresetPath[MAX_PATH];
@@ -52,8 +51,6 @@ int Presitter_Delete(char const* Path)
 #ifdef _DEBUG
 	bReleasePrintf("Presitter: Deleted preset data.\n");
 #endif
-
-	return hb_rmdir.fun(Path);
 }
 
 void Presitter_Save(char const* ProfileName)
@@ -65,10 +62,7 @@ void Presitter_Save(char const* ProfileName)
 	char PresetName[PresetNameLength];
 	int zero = 0;
 
-	hb_SHGetFolderPathA.fun(0, 0x8005, 0, 0, SaveProfilePath); // Get save profile folder
-	strcat(SaveProfilePath, "\\NFS Most Wanted");
-	strcat(SaveProfilePath, "\\");
-	strcat(SaveProfilePath, ProfileName);
+	GetProfileFolderPath(SaveProfilePath, ProfileName); // Get save profile folder
 	strcat(SaveProfilePath, "\\Presets");
 	CreateDirectoryA(SaveProfilePath, 0);
 
@@ -76,7 +70,7 @@ void Presitter_Save(char const* ProfileName)
 	FILE* SkipFile = fopen(PresetPath, "rb");
 	if (!SkipFile)
 	{
-		DWORD* FEDatabase = *(DWORD**)_FEDatabase;
+		cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
 
 		// Delete all files first
 		for (int i = 0; i < NumFECustomizationRecords; i++)
@@ -95,17 +89,17 @@ void Presitter_Save(char const* ProfileName)
 		for (int i = 0; i < NumFECarRecords; i++)
 		{
 			// Get car record
-			DWORD* CarRecord = (DWORD*)(FEDatabase[4] + 1044 + 20 * i); // In game implementation returns 0 on bonus cars
+			FECarRecord* CarRecord = &FEDatabase->CurrentUserProfiles[0]->GetPlayersCarStable()->CarTable[i]; // In game implementation returns 0 on bonus cars
 
 			if (CarRecord)
 			{
 				// Get Customization Record
-				BYTE CustRecHandle = ((BYTE*)CarRecord)[16];
+				BYTE CustRecHandle = CarRecord->Customization;
 
-				if (CarRecord[0] != -1 && CustRecHandle != 0xFF) // Valid car and customization records
+				if (CarRecord->Handle != -1 && CustRecHandle != 0xFF) // Valid car and customization records
 				{
 					// Get customization record
-					DWORD* CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle((DWORD*)(FEDatabase[4] + 1044), CustRecHandle);
+					FECustomizationRecord* CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle(FEDatabase->CurrentUserProfiles[0]->GetPlayersCarStable(), CustRecHandle);
 
 					if (CustomizationRecord)
 					{
@@ -130,10 +124,10 @@ void Presitter_Save(char const* ProfileName)
 							sprintf(PresetName, "CUSTOMIZATION_RECORD_%02d", CustRecHandle); // Preset Name
 							fwrite(PresetName, sizeof(PresetName), 1, PresetFile);
 
-							fwrite(&CarRecord[1], sizeof(DWORD), 1, PresetFile); // frontend hash
+							fwrite(&CarRecord->FEKey, sizeof(DWORD), 1, PresetFile); // frontend hash
 							fwrite(&zero, sizeof(DWORD), 1, PresetFile); // padding 00 00 00 00
 
-							fwrite(&CarRecord[2], sizeof(DWORD), 1, PresetFile); // pvehicle hash
+							fwrite(&CarRecord->VehicleKey, sizeof(DWORD), 1, PresetFile); // pvehicle hash
 							fwrite(&zero, sizeof(DWORD), 1, PresetFile); // padding 00 00 00 00
 							fwrite(&zero, sizeof(DWORD), 1, PresetFile); // padding 00 00 00 00
 							fwrite(&zero, sizeof(DWORD), 1, PresetFile); // padding 00 00 00 00
@@ -141,7 +135,7 @@ void Presitter_Save(char const* ProfileName)
 							// Write Parts
 							for (int p = 0; p < NumCarSlots; p++)
 							{
-								DWORD* TheCarPart = FECustomizationRecord_GetInstalledPart(CustomizationRecord, FECarRecord_GetType(CarRecord), p);
+								CarPart* TheCarPart = FECustomizationRecord_GetInstalledPart(CustomizationRecord, FECarRecord_GetType(CarRecord), p);
 								if (TheCarPart) fwrite(&TheCarPart[0], sizeof(DWORD), 1, PresetFile);
 								else fwrite(&zero, sizeof(DWORD), 1, PresetFile); // padding 00 00 00 00
 							}
@@ -172,10 +166,7 @@ void Presitter_Load(char const* ProfileName)
 	BYTE PresetBuf[PresetFileLength];
 	int WrongCarCount = 0;
 
-	hb_SHGetFolderPathA.fun(0, 0x8005, 0, 0, SaveProfilePath); // Get save profile folder
-	strcat(SaveProfilePath, "\\NFS Most Wanted");
-	strcat(SaveProfilePath, "\\");
-	strcat(SaveProfilePath, ProfileName);
+	GetProfileFolderPath(SaveProfilePath, ProfileName); // Get save profile folder
 	strcat(SaveProfilePath, "\\Presets");
 	CreateDirectoryA(SaveProfilePath, 0);
 
@@ -183,22 +174,22 @@ void Presitter_Load(char const* ProfileName)
 	FILE* SkipFile = fopen(PresetPath, "rb");
 	if (!SkipFile)
 	{
-		DWORD* FEDatabase = *(DWORD**)_FEDatabase;
+		cFrontendDatabase* FEDatabase = *(cFrontendDatabase**)_FEDatabase;
 
 		for (int i = 0; i < NumFECarRecords; i++)
 		{
 			// Get car record
-			DWORD* CarRecord = (DWORD*)(FEDatabase[4] + 1044 + 20 * i); // In game implementation returns 0 on bonus cars
+			FECarRecord* CarRecord = &FEDatabase->CurrentUserProfiles[0]->GetPlayersCarStable()->CarTable[i]; // In game implementation returns 0 on bonus cars
 
 			if (CarRecord)
 			{
 				// Get Customization Record
-				BYTE CustRecHandle = ((BYTE*)CarRecord)[16];
+				BYTE CustRecHandle = CarRecord->Customization;
 
-				if (CarRecord[0] != -1 && CustRecHandle != 0xFF) // Valid car and customization records
+				if (CarRecord->Handle != -1 && CustRecHandle != 0xFF) // Valid car and customization records
 				{
 					// Get customization record
-					DWORD* CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle((DWORD*)(FEDatabase[4] + 1044), CustRecHandle);
+					FECustomizationRecord* CustomizationRecord = FEPlayerCarDB_GetCustomizationRecordByHandle(FEDatabase->CurrentUserProfiles[0]->GetPlayersCarStable(), CustRecHandle);
 
 					if (CustomizationRecord)
 					{
@@ -222,7 +213,7 @@ void Presitter_Load(char const* ProfileName)
 								char* CarNameFromPRESET = (char*)(PresetBuf + 8);
 								if (!strcmp(CarNameFromFEREC, CarNameFromPRESET)) // Check if it's the same car
 								{
-									FECustomizationRecord_BecomePresitter((WORD*)CustomizationRecord, 0, PresetBuf); // Apply parts from preset over Customization record
+									FECustomizationRecord_BecomePresitter(CustomizationRecord, 0, (PresetCar*)PresetBuf); // Apply parts from preset over Customization record
 								}
 								else WrongCarCount++;
 							}
