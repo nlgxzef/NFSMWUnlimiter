@@ -11,7 +11,7 @@ NFSMW Unlimiter is a script mod which fixes some issues and makes some improveme
 
 ### Also check out
 - [NFS Mods with Unlimiter (v3+) & Extended Customization Support](https://docs.google.com/spreadsheets/d/1BYqui01raMMtRGrJ63-2B-Agh9ag6RdPB-bd07pDIKI/edit#gid=0)
-- NFSMW Unlimiter Essentials: [NFSMods.xyz](https://nfsmods.xyz/mod/7697) | [NFSAddons](https://www.nfsaddons.com/downloads/nfsmw/tools/11280/nfsmw-unlimiter-essentials.html)
+- NFSMW Unlimiter Essentials: [NFSMods.xyz](https://nfsmods.xyz/mod/7697) | [NFSAddons](https://www.nfsaddons.com/downloads/nfsmw/tools/11280/nfsmw-unlimiter-essentials.html) | [GitHub (latest)](https://github.com/nlgxzef/NFSMWUnlimiterEssentials/releases)
 
 # Notes
 - NFSMW Unlimiter modifies game code and assets. If you compile from the source code, you will not be able to get the customized assets.
