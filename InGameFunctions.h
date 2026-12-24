@@ -20,6 +20,14 @@ unsigned int(__thiscall* IconOption_Create)(IconOption* MenuItemPtr, DWORD IconT
 unsigned int(__thiscall* IconOption_SetFEngObject)(IconOption* IconOption, FEObject* FEObj) = (unsigned int(__thiscall*)(IconOption*, FEObject*))0x573270;
 unsigned int(*bStringHash)(char* StringToHash) = (unsigned int(*)(char*))0x460BF0;
 unsigned int(*bStringHash2)(char* StringToHash, unsigned int HashToStart) = (unsigned int(*)(char*, unsigned int))0x460C20;
+// Takes a known suffix back off a bStringHash: the hash goes h = h * 33 + c per character, and 33 has an inverse modulo 2^32 (0x3E0F83E1),
+// so bStringUnhash(bStringHash2(suffix, h), suffix) == h. With it, a texture's other suffixes are found from one stored hash.
+DWORD bStringUnhash(DWORD hash, const char* suffix)
+{
+	for (int i = (int)strlen(suffix) - 1; i >= 0; i--)
+		hash = (hash - (unsigned char)suffix[i]) * 0x3E0F83E1;
+	return hash;
+}
 unsigned int(*FEngHashString)(const char* format, ...) = (unsigned int(*)(const char*, ...))0x573140;
 char* (*GetCarTypeName)(int CarTypeID) = (char* (*)(int))0x668370;
 int(__thiscall* FECarRecord_GetType)(FECarRecord* FECarRecord) = (int(__thiscall*)(FECarRecord*))0x5816B0;
@@ -112,6 +120,10 @@ void(__thiscall* CustomizationScreen_RefreshHeader)(CustomizationScreen* Customi
 void(__thiscall* CustomizationScreen_PlayLocked)(CustomizationScreen* CustomizationScreen) = (void(__thiscall*)(CustomizationScreen*))0x7AA320;
 int(__thiscall* bList_TraversebList)(bList* bList, bNode* bNode) = (int(__thiscall*)(bList*, bNode*))0x45D3A0;
 void(__thiscall* CarCustomizeManager_PreviewPart)(CarCustomizeManager* CarCustomizeManager, int CarSlotID, CarPart* CarPart) = (void(__thiscall*)(CarCustomizeManager*, int, CarPart*))0x7AF110;
+#define _g_pEAXSound 0x911FA8
+#define UISND_COMMON_SELECT 4
+#define UISND_COMMON_WRONG 7
+void(__thiscall* EAXSound_PlayUISoundFX)(void* EAXSound, int sound) = (void(__thiscall*)(void*, int))0x4AE8F0; // EAXSound::PlayUISoundFX(eMenuSoundTriggers)
 void(__thiscall* CarCustomizeManager_PreviewPerfPkg)(CarCustomizeManager* CarCustomizeManager, int PackageType, int PackageLevel) = (void(__thiscall*)(CarCustomizeManager*, int, int))0x7A4BC0;
 char*(__thiscall* CarPart_GetName)(CarPart* CarPart) = (char*(__thiscall*)(CarPart*))0x739850;
 void (__cdecl* FEngSetLanguageHash)(const char* pkg_name, unsigned int obj_hash, unsigned int LanguageHash) = (void (__cdecl*)(const char*, unsigned int, unsigned int))0x525220;
@@ -284,6 +296,7 @@ void(__thiscall* CarRenderConn_OnLoaded_Game)(CarRenderConn* _CarRenderConn, Car
 void(__thiscall* eViewPlatInterface_Render)(eViewPlatInterface* view, eModel* model, bMatrix4* local_world, DWORD* light_context, unsigned int flags, unsigned int unk) = (void(__thiscall*)(eViewPlatInterface*, eModel*, bMatrix4*, DWORD*, unsigned int, unsigned int))0x6DA9B0;
 ePositionMarker*(__thiscall* eSolid_GetPositionMarker)(eModel* model, ePositionMarker* marker) = (ePositionMarker*(__thiscall*)(eModel*, ePositionMarker*))0x501680;
 CarPart*(*FindPartWithLevel)(int CarType, int CarSlotID, int UpgradeLevel) = (CarPart*(*)(int, int, int))0x747EC0;
+void(__thiscall* CarRenderInfo_SetDamageInfo_Game)(CarRenderInfo* CarRenderInfo, DWORD* DamageInfo) = (void(__thiscall*)(CarRenderInfo*, DWORD*))0x742900;
 int(__thiscall* CarRenderInfo_SetPlayerDamage_Game)(CarRenderInfo* CarRenderInfo, DWORD* DamageInfo) = (int(__thiscall*)(CarRenderInfo*, DWORD*))0x742680;
 float(*Sim_GetTime)() = (float(*)())0x6E8DE0;
 bMatrix4* (*eFrameMallocMatrix)(int num_matrices) = (bMatrix4 * (*)(int))0x405ED0;
@@ -310,6 +323,12 @@ void(*bInvertMatrix)(bMatrix4* dest, bMatrix4* m) = (void(*)(bMatrix4*, bMatrix4
 void(*bMulMatrix)(bVector3* dest, bMatrix4* m, bVector3* v) = (void(*)(bVector3*, bMatrix4*, bVector3*))0x45ED20;
 float(*bDistBetween)(bVector3* a, bVector3* b) = (float(*)(bVector3*, bVector3*))0x45F340;
 int(*bBoundingBoxIsInside)(bVector3* bbox_min, bVector3* bbox_max, bVector3* point, float extra_width) = (int(*)(bVector3*, bVector3*, bVector3*, float))0x45FDE0;
+ePoly*(__thiscall* ePoly_ePoly)(ePoly* poly) = (ePoly*(__thiscall*)(ePoly*))0x6C0A30;
+void(__thiscall* eViewPlatInterface_RenderPoly)(eViewPlatInterface* view, ePoly* poly, TextureInfo* texture, bMatrix4* local_world, int use_previous_data, float bounding_radius) = (void(__thiscall*)(eViewPlatInterface*, ePoly*, TextureInfo*, bMatrix4*, int, float))0x6BE750;
+bVector3*(__thiscall* eViewPlatInterface_GetScreenPosition)(eViewPlatInterface* view, bVector3* screen_position, bVector3* world_position) = (bVector3*(__thiscall*)(eViewPlatInterface*, bVector3*, bVector3*))0x6BE940;
+CarRenderInfo*(__thiscall* CarRenderInfo_CarRenderInfo)(CarRenderInfo* car_render_info, RideInfo* ride_info) = (CarRenderInfo*(__thiscall*)(CarRenderInfo*, RideInfo*))0x75F5D0;
+void(__thiscall* CarRenderInfo_dtor)(CarRenderInfo* car_render_info) = (void(__thiscall*)(CarRenderInfo*))0x7556C0;
+void(__thiscall* CarRenderInfo_UpdateCarParts)(CarRenderInfo* car_render_info) = (void(__thiscall*)(CarRenderInfo*))0x755800;
 void(*bCopy_Position)(bMatrix4* dest, bMatrix4* m, bVector3* position) = (void(*)(bMatrix4*, bMatrix4*, bVector3*))0x466A60; // bCopy(bMatrix4*, bMatrix4 const*, bVector3 const*)
 float(*TireFace)(bMatrix4* matrix, eView* view) = (float(*)(bMatrix4*, eView*))0x738440;
 void(__thiscall* bMatrixToQuaternion)(bQuaternion* quat, bMatrix4* m) = (void(__thiscall*)(bQuaternion*, bMatrix4*))0x732280; // quat in ecx on PC
@@ -326,6 +345,8 @@ void(__thiscall* CustomizeMeter_Draw)(CustomizeMeter* CustomizeMeter) = (void(__
 void(__thiscall* CustomizeMeter_SetCurrent)(CustomizeMeter* CustomizeMeter, float current) = (void(__thiscall*)(CustomizeMeter*, float))0x7A5A20;
 void(__thiscall* CustomizeMeter_SetPreview)(CustomizeMeter* CustomizeMeter, float preview) = (void(__thiscall*)(CustomizeMeter*, float))0x7A5A60;
 float(*FEngHud_ChooseMaxRpmTextureNumber)(float maxRpm) = (float(*)(float))0x569730;
+
+VehicleRenderConn*(*VehicleRenderConn_Find)(unsigned int world_id) = (VehicleRenderConn*(*)(unsigned int))0x744D40; // VehicleRenderConn::Find
 
 // Data structs whose inline methods call the game functions above
 #include "FEInfractionsData.h"

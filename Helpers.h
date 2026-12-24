@@ -13,6 +13,11 @@ int Clamp(int value, int min, int max)
 	return value;
 }
 
+bool IsRacer(int CarTypeID)
+{
+	return CarTypeInfoArray[CarTypeID].IsRacer();
+}
+
 bool IsCop(int CarTypeID)
 {
 	return CarTypeInfoArray[CarTypeID].IsCop();
@@ -32,7 +37,7 @@ bool IsNISCar(int CarTypeID)
 // Cop cars get damage parts (VehiclePartDamageBehaviour), unless they're the NIS car or use the damage slots for customization
 bool CarHasDamageParts(int CarTypeID)
 {
-	return CarTypeInfoArray[CarTypeID].IsDamagableCop() && !CarConfigs[CarTypeID].Main.NISCar && !CarConfigs[CarTypeID].Main.UseDamageSlotsForCustomization;
+	return CarTypeInfoArray[CarTypeID].IsDamagableCop() && !CarConfigs[CarTypeID].Main.NISCar && !CarConfigs[CarTypeID].CarRenderInfo.UseDamageSlotsForCustomization;
 }
 
 bool IsTraffic(int CarTypeID)
@@ -75,6 +80,7 @@ bool IsMenuEmpty_Parts(int CarTypeID)
 	if (CarConfigs[CarTypeID].Parts.Taillights != 0) return 0;
 	if (CarConfigs[CarTypeID].Parts.Mirrors != 0) return 0;
 	if (CarConfigs[CarTypeID].Parts.Attachments >= 1) return 0;
+	if (HasDamagePartMenus(CarTypeID)) return 0;
 	if (BETACompatibility && (CarConfigs[CarTypeID].Visual.CustomGauges != 0)) return 0;
 
 	return 1;
@@ -147,140 +153,56 @@ bool IsMenuEmpty_CustomizeMain(int CarTypeID)
 
 // mINI stuff
 
-int mINI_ReadInteger(mINI::INIStructure& ini, std::string Section, std::string Key, int DefaultValue = 0)
+// nullptr if the option isn't there
+std::string* mINI_Find(mINI::INIStructure& ini, std::string_view Section, std::string_view Key)
 {
-	int result = DefaultValue;
-
-	if (ini.has(Section) && ini[Section].has(Key))
-	{
-		try
-		{
-			if (ini[Section][Key].starts_with("0x") || ini[Section][Key].starts_with("-0x")) result = std::stol(ini[Section][Key], 0, 16);
-			else result = std::stol(ini[Section][Key]);
-		}
-		catch (const std::exception& ex)
-		{
-			result = DefaultValue;
-		}
-	}
-
-	return result;
+	auto* TheSection = ini.find(Section);
+	return TheSection ? TheSection->find(Key) : nullptr;
 }
 
-float mINI_ReadFloat(mINI::INIStructure& ini, std::string Section, std::string Key, float DefaultValue = 0.0f)
+int mINI_ReadInteger(mINI::INIStructure& ini, std::string_view Section, std::string_view Key, int DefaultValue = 0)
 {
-	float result = DefaultValue;
+	std::string* Value = mINI_Find(ini, Section, Key);
+	if (!Value) return DefaultValue;
 
-	if (ini.has(Section) && ini[Section].has(Key))
-	{
-		try
-		{
-			result = std::stof(ini[Section][Key]);
-		}
-		catch (const std::exception& ex)
-		{
-			result = DefaultValue;
-		}
-	}
+	char* End;
+	errno = 0;
+	int result = strtol(Value->c_str(), &End, Value->starts_with("0x") || Value->starts_with("-0x") ? 16 : 10);
 
-	return result;
+	return (End == Value->c_str() || errno == ERANGE) ? DefaultValue : result; // Empty, not a number or too big
 }
 
-char* mINI_ReadString(mINI::INIStructure& ini, std::string Section, std::string Key, const char* DefaultValue = "")
+float mINI_ReadFloat(mINI::INIStructure& ini, std::string_view Section, std::string_view Key, float DefaultValue = 0.0f)
 {
-	char* result = (char*)DefaultValue;
+	std::string* Value = mINI_Find(ini, Section, Key);
+	if (!Value) return DefaultValue;
 
-	if (ini.has(Section) && ini[Section].has(Key))
-	{
-		try
-		{
-			result = (char*)ini[Section][Key].c_str();
-		}
-		catch (const std::exception& ex)
-		{
-			result = (char*)DefaultValue;
-		}
-	}
+	char* End;
+	errno = 0;
+	float result = strtof(Value->c_str(), &End);
 
-	return result;
+	return (End == Value->c_str() || errno == ERANGE) ? DefaultValue : result;
 }
 
-DWORD mINI_ReadHash(mINI::INIStructure& ini, std::string Section, std::string Key, DWORD DefaultValue = -1)
+char* mINI_ReadString(mINI::INIStructure& ini, std::string_view Section, std::string_view Key, const char* DefaultValue = "")
 {
-	DWORD result = DefaultValue;
-
-	if (ini.has(Section) && ini[Section].has(Key))
-	{
-		try
-		{
-			result = bStringHash((char*)ini[Section][Key].c_str());
-		}
-		catch (const std::exception& ex)
-		{
-			result = DefaultValue;
-		}
-	}
-
-	return result;
+	std::string* Value = mINI_Find(ini, Section, Key);
+	return (char*)(Value ? Value->c_str() : DefaultValue);
 }
 
-DWORD mINI_ReadHashS(mINI::INIStructure& ini, std::string Section, std::string Key, const char* DefaultValue = "")
+DWORD mINI_ReadHash(mINI::INIStructure& ini, std::string_view Section, std::string_view Key, DWORD DefaultValue = -1)
 {
-	DWORD result = bStringHash((char*)DefaultValue);
-
-	if (ini.has(Section) && ini[Section].has(Key))
-	{
-		try
-		{
-			result = bStringHash((char*)ini[Section][Key].c_str());
-		}
-		catch (const std::exception& ex)
-		{
-			result = bStringHash((char*)DefaultValue);
-		}
-	}
-
-	return result;
+	std::string* Value = mINI_Find(ini, Section, Key);
+	return Value ? bStringHash((char*)Value->c_str()) : DefaultValue;
 }
 
-DWORD mINI_ReadVLTHash(mINI::INIStructure& ini, std::string Section, std::string Key, DWORD DefaultValue = 0x82FC1624)
+DWORD mINI_ReadVLTHash(mINI::INIStructure& ini, std::string_view Section, std::string_view Key, DWORD DefaultValue = 0x82FC1624)
 {
-	DWORD result = DefaultValue;
-
-	if (ini.has(Section) && ini[Section].has(Key))
-	{
-		try
-		{
-			result = Attrib_StringToLowerCaseKey(ini[Section][Key].c_str());
-		}
-		catch (const std::exception& ex)
-		{
-			result = DefaultValue;
-		}
-	}
-
-	return result;
+	std::string* Value = mINI_Find(ini, Section, Key);
+	return Value ? Attrib_StringToLowerCaseKey(Value->c_str()) : DefaultValue;
 }
 
-DWORD mINI_ReadVLTHashS(mINI::INIStructure& ini, std::string Section, std::string Key, const char* DefaultValue = "")
-{
-	DWORD result = Attrib_StringToLowerCaseKey(DefaultValue);
-
-	if (ini.has(Section) && ini[Section].has(Key))
-	{
-		try
-		{
-			result = Attrib_StringToLowerCaseKey(ini[Section][Key].c_str());
-		}
-		catch (const std::exception& ex)
-		{
-			result = Attrib_StringToLowerCaseKey(DefaultValue);
-		}
-	}
-
-	return result;
-}
-
+// [Effects] key: an emitter group collection name, empty or missing for the default
 int GetMatchingDefaultRimBrand(DWORD BrandNameHash)
 {
 	for (int i = 0; i <= DefaultRimBrandCount; i++)
@@ -296,15 +218,15 @@ char* GetDefaultRimBrandName(int ID)
 	else return DefaultRimBrandNames[ID];
 }
 
-char* GetDefaultRimBrandTexture(int ID)
+DWORD GetDefaultRimBrandTexture(int ID)
 {
-	if (ID > DefaultRimBrandCount) return (char*)"";
+	if (ID > DefaultRimBrandCount) return -1;
 	else return DefaultRimBrandTextures[ID];
 }
 
-char* GetDefaultRimBrandString(int ID)
+DWORD GetDefaultRimBrandString(int ID)
 {
-	if (ID > DefaultRimBrandCount) return (char*)"";
+	if (ID > DefaultRimBrandCount) return -1;
 	else return DefaultRimBrandStrings[ID];
 }
 
@@ -323,15 +245,15 @@ int GetDefaultVinylGroupIndex(int ID)
 	else return DefaultVinylGroupIndexes[ID];
 }
 
-char* GetDefaultVinylGroupTexture(int ID)
+DWORD GetDefaultVinylGroupTexture(int ID)
 {
-	if (ID > DefaultVinylGroupCount) return (char*)"";
+	if (ID > DefaultVinylGroupCount) return -1;
 	else return DefaultVinylGroupTextures[ID];
 }
 
-char* GetDefaultVinylGroupString(int ID)
+DWORD GetDefaultVinylGroupString(int ID)
 {
-	if (ID > DefaultVinylGroupCount) return (char*)"";
+	if (ID > DefaultVinylGroupCount) return -1;
 	else return DefaultVinylGroupStrings[ID];
 }
 
@@ -345,20 +267,20 @@ int GetMatchingDefaultPaintBrand(DWORD BrandNameHash)
 {
 	for (int i = 0; i <= DefaultPaintBrandCount; i++)
 	{
-		if (bStringHash(DefaultPaintBrandNames[i]) == BrandNameHash) return i;
+		if (DefaultPaintBrandNames[i] == BrandNameHash) return i;
 	}
 	return 1; // 0 is custom
 }
 
-char* GetDefaultPaintBrandName(int ID)
+DWORD GetDefaultPaintBrandName(int ID)
 {
-	if (ID > DefaultPaintBrandCount) return (char*)"";
+	if (ID > DefaultPaintBrandCount) return -1;
 	else return DefaultPaintBrandNames[ID];
 }
 
-char* GetDefaultPaintBrandString(int ID)
+DWORD GetDefaultPaintBrandString(int ID)
 {
-	if (ID > DefaultPaintBrandCount) return (char*)"";
+	if (ID > DefaultPaintBrandCount) return -1;
 	else return DefaultPaintBrandStrings[ID];
 }
 
@@ -388,15 +310,15 @@ void SetRimBrandName(RimBrand& Brand, const char* Name)
 	Brand.BrandName[sizeof(Brand.BrandName) - 1] = 0;
 }
 
-char* GetDefaultCopDestroyedStringPVehicle(int ID)
+DWORD GetDefaultCopDestroyedStringPVehicle(int ID)
 {
-	if (ID > DefaultCopDestroyedStringCount) return (char*)"";
+	if (ID > DefaultCopDestroyedStringCount) return 0;
 	else return DefaultCopDestroyedStringPVehicles[ID];
 }
 
-char* GetDefaultCopDestroyedString(int ID)
+DWORD GetDefaultCopDestroyedString(int ID)
 {
-	if (ID > DefaultCopDestroyedStringCount) return (char*)"";
+	if (ID > DefaultCopDestroyedStringCount) return -1;
 	else return DefaultCopDestroyedStrings[ID];
 }
 

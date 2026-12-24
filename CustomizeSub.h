@@ -146,6 +146,171 @@ void __fastcall CustomizeSub_AddAttachmentsToMenu(CustomizeSub* _CustomizeSub, v
     }
 }
 
+// Damage part menus ([CarRenderInfo] UseDamageSlotsForCustomization, [Parts] Damage<Key>)
+void __fastcall CustomizeSub_AddDamagePartsToMenu(CustomizeSub* _CustomizeSub, void* EDX_Unused)
+{
+    CustomizeCategoryScreen* _CustomizeCategoryScreen = _CustomizeSub;
+
+    // Get CarType Info
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
+
+    if (CarConfigs[CarTypeID].Parts.DamageFrontWindow)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageFrontWindow,
+            CarConfigs[CarTypeID].Names.PartsDamageFrontWindow,
+            MenuID::Customize_Parts_DamageFrontWindow);
+    if (CarConfigs[CarTypeID].Parts.DamageBody)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageBody,
+            CarConfigs[CarTypeID].Names.PartsDamageBody,
+            MenuID::Customize_Parts_DamageBody);
+    if (CarConfigs[CarTypeID].Parts.DamageCopLights)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageCopLights,
+            CarConfigs[CarTypeID].Names.PartsDamageCopLights,
+            MenuID::Customize_Parts_DamageCopLights);
+    if (CarConfigs[CarTypeID].Parts.DamageCopSpoiler)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageCopSpoiler,
+            CarConfigs[CarTypeID].Names.PartsDamageCopSpoiler,
+            MenuID::Customize_Parts_DamageCopSpoiler);
+    if (CarConfigs[CarTypeID].Parts.DamageFrontWheel)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageFrontWheel,
+            CarConfigs[CarTypeID].Names.PartsDamageFrontWheel,
+            MenuID::Customize_Parts_DamageFrontWheel);
+    if (CarConfigs[CarTypeID].Parts.DamageLeftBrakelight)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageLeftBrakelight,
+            CarConfigs[CarTypeID].Names.PartsDamageLeftBrakelight,
+            MenuID::Customize_Parts_DamageLeftBrakelight);
+    if (CarConfigs[CarTypeID].Parts.DamageRightBrakelight)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageRightBrakelight,
+            CarConfigs[CarTypeID].Names.PartsDamageRightBrakelight,
+            MenuID::Customize_Parts_DamageRightBrakelight);
+    if (CarConfigs[CarTypeID].Parts.DamageLeftHeadlight)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageLeftHeadlight,
+            CarConfigs[CarTypeID].Names.PartsDamageLeftHeadlight,
+            MenuID::Customize_Parts_DamageLeftHeadlight);
+    if (CarConfigs[CarTypeID].Parts.DamageRightHeadlight)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageRightHeadlight,
+            CarConfigs[CarTypeID].Names.PartsDamageRightHeadlight,
+            MenuID::Customize_Parts_DamageRightHeadlight);
+    if (CarConfigs[CarTypeID].Parts.DamageHood)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageHood,
+            CarConfigs[CarTypeID].Names.PartsDamageHood,
+            MenuID::Customize_Parts_DamageHood);
+    if (CarConfigs[CarTypeID].Parts.DamageBushguard)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageBushguard,
+            CarConfigs[CarTypeID].Names.PartsDamageBushguard,
+            MenuID::Customize_Parts_DamageBushguard);
+    if (CarConfigs[CarTypeID].Parts.DamageFrontBumper)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageFrontBumper,
+            CarConfigs[CarTypeID].Names.PartsDamageFrontBumper,
+            MenuID::Customize_Parts_DamageFrontBumper);
+    if (CarConfigs[CarTypeID].Parts.DamageRightDoor)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageRightDoor,
+            CarConfigs[CarTypeID].Names.PartsDamageRightDoor,
+            MenuID::Customize_Parts_DamageRightDoor);
+    if (CarConfigs[CarTypeID].Parts.DamageRightRearDoor)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageRightRearDoor,
+            CarConfigs[CarTypeID].Names.PartsDamageRightRearDoor,
+            MenuID::Customize_Parts_DamageRightRearDoor);
+    if (CarConfigs[CarTypeID].Parts.DamageTrunk)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageTrunk,
+            CarConfigs[CarTypeID].Names.PartsDamageTrunk,
+            MenuID::Customize_Parts_DamageTrunk);
+    if (CarConfigs[CarTypeID].Parts.DamageRearBumper)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageRearBumper,
+            CarConfigs[CarTypeID].Names.PartsDamageRearBumper,
+            MenuID::Customize_Parts_DamageRearBumper);
+    if (CarConfigs[CarTypeID].Parts.DamageRearLeftWindow)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageRearLeftWindow,
+            CarConfigs[CarTypeID].Names.PartsDamageRearLeftWindow,
+            MenuID::Customize_Parts_DamageRearLeftWindow);
+    if (CarConfigs[CarTypeID].Parts.DamageFrontLeftWindow)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageFrontLeftWindow,
+            CarConfigs[CarTypeID].Names.PartsDamageFrontLeftWindow,
+            MenuID::Customize_Parts_DamageFrontLeftWindow);
+    if (CarConfigs[CarTypeID].Parts.DamageFrontRightWindow)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageFrontRightWindow,
+            CarConfigs[CarTypeID].Names.PartsDamageFrontRightWindow,
+            MenuID::Customize_Parts_DamageFrontRightWindow);
+    if (CarConfigs[CarTypeID].Parts.DamageRearRightWindow)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageRearRightWindow,
+            CarConfigs[CarTypeID].Names.PartsDamageRearRightWindow,
+            MenuID::Customize_Parts_DamageRearRightWindow);
+    if (CarConfigs[CarTypeID].Parts.DamageLeftDoor)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageLeftDoor,
+            CarConfigs[CarTypeID].Names.PartsDamageLeftDoor,
+            MenuID::Customize_Parts_DamageLeftDoor);
+    if (CarConfigs[CarTypeID].Parts.DamageLeftRearDoor)
+        CustomizeCategoryScreen_AddCustomOption(
+            _CustomizeCategoryScreen,
+            *(char**)g_pCustomizePartsPkg,
+            CarConfigs[CarTypeID].Icons.PartsDamageLeftRearDoor,
+            CarConfigs[CarTypeID].Names.PartsDamageLeftRearDoor,
+            MenuID::Customize_Parts_DamageLeftRearDoor);
+}
+
 int __fastcall CustomizeSub_SetupParts(CustomizeSub* _CustomizeSub, void* EDX_Unused)
 {
     CustomizeCategoryScreen* _CustomizeCategoryScreen; // esi
@@ -297,6 +462,16 @@ int __fastcall CustomizeSub_SetupParts(CustomizeSub* _CustomizeSub, void* EDX_Un
                 CarConfigs[CarTypeID].Names.PartsAttachments,
                 MenuID::Customize_Parts_Attachments);
         }
+        if (HasDamagePartMenus(CarTypeID))
+        {
+            if (CarConfigs[CarTypeID].Main.ListDamageUnderParts) CustomizeSub_AddDamagePartsToMenu(_CustomizeSub, EDX_Unused);
+            else CustomizeCategoryScreen_AddCustomOption(
+                _CustomizeCategoryScreen,
+                *(char**)g_pCustomizeSubTopPkg,
+                CarConfigs[CarTypeID].Icons.PartsDamage,
+                CarConfigs[CarTypeID].Names.PartsDamage,
+                MenuID::Customize_Parts_Damage);
+        }
         if (BETACompatibility && CarConfigs[CarTypeID].Visual.CustomGauges)
         CustomizeCategoryScreen_AddCustomOption(
             _CustomizeCategoryScreen,
@@ -361,13 +536,109 @@ int __fastcall CustomizeSub_SetupAttachments(CustomizeSub* _CustomizeSub, void* 
     return result;
 }
 
+int __fastcall CustomizeSub_SetupDamageParts(CustomizeSub* _CustomizeSub, void* EDX_Unused)
+{
+    CustomizeCategoryScreen* _CustomizeCategoryScreen; // esi
+    unsigned int InitialPosition; // eax
+    int result;
+
+    // Get CarType Info
+    FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
+    int CarTypeID = FECarRecord_GetType(TheFECarRecord);
+
+    _CustomizeCategoryScreen = _CustomizeSub;
+    _CustomizeSub->TitleHash = CarConfigs[CarTypeID].Names.PartsDamage;
+    _CustomizeCategoryScreen->BackToPkg = *(char**)g_pCustomizeSubPkg;
+
+    CustomizeSub_AddDamagePartsToMenu(_CustomizeSub, EDX_Unused);
+
+    if (_CustomizeCategoryScreen->FromCategory == MenuID::CustomizeCategory_Parts)
+    {
+        result = (*(int(__thiscall**)(DWORD*, unsigned int))((BYTE*)_CustomizeCategoryScreen->Options.vtable + 0x40))( // IconScroller::SetInitialPos(int)
+            (DWORD*)&_CustomizeCategoryScreen->Options,
+            1);
+    }
+    else
+    {
+        InitialPosition = IconScroller_GetOptionIndexWithID(&_CustomizeCategoryScreen->Options, EDX_Unused, _CustomizeCategoryScreen->FromCategory);
+        result = (*(int(__thiscall**)(DWORD*, unsigned int))((BYTE*)_CustomizeCategoryScreen->Options.vtable + 0x40))( // IconScroller::SetInitialPos(int)
+            (DWORD*)&_CustomizeCategoryScreen->Options,
+            InitialPosition);
+        _CustomizeCategoryScreen->FromCategory = MenuID::CustomizeCategory_Parts;
+    }
+
+    if (_CustomizeCategoryScreen->bFadeInIconsImmediately)
+    {
+        _CustomizeCategoryScreen->Options.bDelayUpdate = 0;
+        _CustomizeCategoryScreen->Options.bFadingIn = 1;
+        _CustomizeCategoryScreen->Options.bFadingOut = 0;
+        _CustomizeCategoryScreen->Options.fCurFadeTime = 0.0f;
+    }
+
+    return result;
+}
+
+int SameAsRimOptionCount = 0; // 1 while the rim brand list has a "Same as front/rear" option after Stock, which moves every brand one place
+
+// The rim a side has now: the cart's, or the installed one
+CarPart* CustomizeSub_GetCurrentRim(int CarSlotID)
+{
+    ShoppingCartItem* TheCartItem = (ShoppingCartItem*)CarCustomizeManager_IsPartTypeInCart_ID(gCarCustomizeManager, CarSlotID);
+    if (TheCartItem && TheCartItem->ToBuy) return TheCartItem->ToBuy->ThePart;
+    return (CarPart*)CarCustomizeManager_GetInstalledCarPart(gCarCustomizeManager, CarSlotID);
+}
+
+// "Same as front" when customizing the rear rims, "Same as rear" when customizing the front ones (nothing for all rims)
+SetStockPartOption* CustomizeSub_CreateSameAsRimOption(int CarTypeID)
+{
+    if (RimsToCustomize == 0) return nullptr;
+
+    int CarSlotID = RimsToCustomize == -1 ? CARSLOTID_REAR_WHEEL : CARSLOTID_FRONT_WHEEL;
+    CarPart* OtherRim = CustomizeSub_GetCurrentRim(RimsToCustomize == -1 ? CARSLOTID_FRONT_WHEEL : CARSLOTID_REAR_WHEEL);
+    if (!OtherRim) return nullptr;
+
+    // Rear: <rim>_REAR when the rim has one, as RideInfo::SetPart picks it. Front: a rear-only <rim>_REAR goes back to <rim>.
+    CarPart* Rim = CarPartDatabase_NewGetCarPart(gCarPartDB, CarTypeID, CarSlotID,
+        CarSlotID == CARSLOTID_REAR_WHEEL ? bStringHash2((char*)"_REAR", OtherRim->PartNameHash) : bStringUnhash(OtherRim->PartNameHash, "_REAR"), 0, -1);
+    if (!Rim) Rim = OtherRim;
+
+    SelectablePart* RimSelectablePart = (SelectablePart*)j_malloc(sizeof(SelectablePart));
+    if (!RimSelectablePart) return nullptr;
+    *(DWORD*)RimSelectablePart = SelectablePart_vtable;
+    RimSelectablePart->ThePart = Rim;
+    RimSelectablePart->CarSlotID = CarSlotID;
+    RimSelectablePart->UpgradeLevel = Rim->GroupNumber_UpgradeLevel >> 5;
+    RimSelectablePart->PhysicsType = (Physics_Upgrades_Type)7;
+    RimSelectablePart->PerformancePkg = 0;
+    RimSelectablePart->PartState = (eCustomizePartState)1;
+    RimSelectablePart->Price = 0;
+    RimSelectablePart->JunkmanPart = 0;
+    RimSelectablePart->Price = CarCustomizeManager_GetPartPrice(gCarCustomizeManager, 0, RimSelectablePart);
+    if (CarCustomizeManager_IsPartInstalled(gCarCustomizeManager, RimSelectablePart)) RimSelectablePart->PartState = (eCustomizePartState)16;
+
+    SetStockPartOption* SameAsRimOption = (SetStockPartOption*)j_malloc(sizeof(SetStockPartOption));
+    if (!SameAsRimOption)
+    {
+        j_free(RimSelectablePart);
+        return nullptr;
+    }
+    IconOption_Create(SameAsRimOption, 0xF3990B6, CarSlotID == CARSLOTID_REAR_WHEEL ? CT_bStringHash("RIMS_BRAND_SAME_AS_FRONT") : CT_bStringHash("RIMS_BRAND_SAME_AS_REAR"), 0); // VISUAL_RIMS_BRAND_STOCK
+    SameAsRimOption->ToPkg = (const char*)_nullString;
+    SameAsRimOption->UnlockStatus = (eCustomizePartState)1;
+    SameAsRimOption->Category = 0x7010701; // As the stock option: the rim brand screen treats it as one
+    *(DWORD*)SameAsRimOption = (DWORD)SameAsRimOption_vTable;
+    SameAsRimOption->StockPart = RimSelectablePart;
+    SameAsRimOption->bReactImmediately = 1;
+    return SameAsRimOption;
+}
+
 int __fastcall CustomizeSub_GetRimBrandIndex(CustomizeSub* _CustomizeSub, void* EDX_Unused, unsigned int WheelManufacturerHash)
 {
     int RimBrandsCount = RimBrands.size();
 
     for (int i = 0; i < RimBrandsCount; i++)
     {
-        if (RimBrands[i].BrandNameHash == WheelManufacturerHash) return i + 2;
+        if (RimBrands[i].BrandNameHash == WheelManufacturerHash) return i + 2 + SameAsRimOptionCount;
     }
 
     return 1;
@@ -445,6 +716,11 @@ int __fastcall CustomizeSub_SetupRimBrands(CustomizeSub* _CustomizeSub, void* ED
 
     // Add stock rims option
     IconScrollerMenu_AddOption(_CustomizeSub, StockRimIconOption);
+
+    // Add same as front/rear option
+    SetStockPartOption* SameAsRimOption = CustomizeSub_CreateSameAsRimOption(CarTypeID);
+    SameAsRimOptionCount = SameAsRimOption ? 1 : 0;
+    if (SameAsRimOption) IconScrollerMenu_AddOption(_CustomizeSub, SameAsRimOption);
 
     // Check if the car has OEM rims
     bool HasNoCustomRims = CarConfigs[CarTypeID].Parts.RimsCustom == 0;
@@ -1643,6 +1919,11 @@ int __fastcall CustomizeSub_Setup(CustomizeSub* _CustomizeSub, void* EDX_Unused)
         CustomizeSub_SetupAttachments(_CustomizeSub, EDX_Unused);
         break;
 
+        // Damage parts
+    case MenuID::Customize_Parts_Damage:
+        CustomizeSub_SetupDamageParts(_CustomizeSub, EDX_Unused);
+        break;
+
         // Vinyl Groups
     case MenuID::Customize_Visual_Vinyls:
         CustomizeSub_SetupVinylGroups(_CustomizeSub, EDX_Unused);
@@ -1821,7 +2102,8 @@ void __fastcall CustomizeSub_NotificationMessage(CustomizeSub* _CustomizeSub, vo
                     cFEng_QueuePackageMessage((int*)*(DWORD**)cFEng_mInstance, 0x587C018B, _CustomizeSub->PackageFilename, 0);
                     return;
                 }
-                if (!_PartOption || (*(int(__thiscall**)(DWORD*, DWORD*))((BYTE*)_CustomizeSub->Options.vtable + 36))((DWORD*)&_CustomizeSub->Options, (DWORD*)_PartOption) != 1) // IconPanel_GetOptionIndex
+                if (!_PartOption || ((*(int(__thiscall**)(DWORD*, DWORD*))((BYTE*)_CustomizeSub->Options.vtable + 36))((DWORD*)&_CustomizeSub->Options, (DWORD*)_PartOption) != 1 // IconPanel_GetOptionIndex: stock
+                    && *(DWORD*)_PartOption != (DWORD)SameAsRimOption_vTable)) // Same as front/rear
                 {
                     goto LABEL_44;
                 }

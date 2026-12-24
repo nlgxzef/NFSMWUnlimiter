@@ -34,6 +34,7 @@ int UnlockSystem_GetPerfPackageCost(int UnlockFilter, int PackageType, int Packa
 
 int UnlockSystem_GetCarPartCost(int UnlockFilter, int CarSlotID, CarPart* part, int UpgradeLevel)
 {
+	if (CarSlotID == CARSLOTID_UL_PAINT_RIM_REAR) CarSlotID = CARSLOTID_PAINT_RIM; // Rear rim paints cost as much as front ones (the game has no unlockable for the rear slot)
 	int Unlockable = MapCarPartToUnlockable(CarSlotID);
 	float Cost = 0.0f;
 

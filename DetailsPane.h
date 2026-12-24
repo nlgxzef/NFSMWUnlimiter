@@ -347,6 +347,10 @@ void RefreshDetailsPane(char const* PackageName, bTList<IconOption>* parts_list,
 		{
 			int UpgradeLevel = 0;
 			if (CurrSelPart) UpdateDetailsPane(CurrSelPart->ThePart);
+			else // An empty list (only the book ends): no part, no icons
+			{
+				for (int i = 0; i < NumIconsInDetailsPane; i++) UpdateDetailsPaneIcon(i, EmptyIconHash, false);
+			}
 		}
 		else
 		{

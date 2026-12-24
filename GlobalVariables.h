@@ -152,6 +152,9 @@ char DecalMenuDefaultString[64];
 int RenderFECarFlares = -1;
 
 int RimsToCustomize = 0; // -1 = Rear, 0 = All, 1 = Front
+int FilterDecalsByInitials = 1; // [Misc] FilterDecalsByInitials: 0 = off, 1 = letters, 2 = all + letters (CustomizeDecals.h)
+int FilterPlatesByInitials = 1; // [Misc] FilterPlatesByInitials: 0 = off, 1 = letters, 2 = all + letters (CustomizeParts.h)
+bool FilterPartsByMaterial = 1; // [Misc] FilterPartsByMaterial: standard / carbon fibre parts filter (CustomizeParts.h)
 
 bool InShowcase = 0;
 
@@ -174,34 +177,34 @@ char* DefaultRimBrandNames[]
 	(char*)"ROJA"
 };
 
-char* DefaultRimBrandStrings[]
+DWORD DefaultRimBrandStrings[]
 {
-	(char*)"CO_RIM_BRAND_CUSTOM",
-	(char*)"CO_RIM_BRAND_5_ZIGEN",
-	(char*)"CO_RIM_BRAND_ADR",
-	(char*)"CO_RIM_BRAND_BBS",
-	(char*)"CO_RIM_BRAND_ENKEI",
-	(char*)"CO_RIM_BRAND_KONIG",
-	(char*)"CO_RIM_BRAND_LOWENHART",
-	(char*)"CO_RIM_BRAND_RACING_HART",
-	(char*)"CO_RIM_BRAND_OZ",
-	(char*)"CO_RIM_BRAND_VOLK",
-	(char*)"CO_RIM_BRAND_ROJA"
+	CT_bStringHash("CO_RIM_BRAND_CUSTOM"),
+	CT_bStringHash("CO_RIM_BRAND_5_ZIGEN"),
+	CT_bStringHash("CO_RIM_BRAND_ADR"),
+	CT_bStringHash("CO_RIM_BRAND_BBS"),
+	CT_bStringHash("CO_RIM_BRAND_ENKEI"),
+	CT_bStringHash("CO_RIM_BRAND_KONIG"),
+	CT_bStringHash("CO_RIM_BRAND_LOWENHART"),
+	CT_bStringHash("CO_RIM_BRAND_RACING_HART"),
+	CT_bStringHash("CO_RIM_BRAND_OZ"),
+	CT_bStringHash("CO_RIM_BRAND_VOLK"),
+	CT_bStringHash("CO_RIM_BRAND_ROJA")
 };
 
-char* DefaultRimBrandTextures[]
+DWORD DefaultRimBrandTextures[]
 {
-	(char*)"VISUAL_RIMS_BRAND_CUSTOM",
-	(char*)"VISUAL_RIMS_BRAND_5ZIGEN",
-	(char*)"VISUAL_RIMS_BRAND_ADR",
-	(char*)"VISUAL_RIMS_BRAND_BBS",
-	(char*)"VISUAL_RIMS_BRAND_ENKEI",
-	(char*)"VISUAL_RIMS_BRAND_KONIG",
-	(char*)"VISUAL_RIMS_BRAND_LOWENHEART",
-	(char*)"VISUAL_RIMS_BRAND_RACINGHART",
-	(char*)"VISUAL_RIMS_BRAND_OZ",
-	(char*)"VISUAL_RIMS_BRAND_VOLK",
-	(char*)"VISUAL_RIMS_BRAND_RAJA"
+	CT_bStringHash("VISUAL_RIMS_BRAND_CUSTOM"),
+	CT_bStringHash("VISUAL_RIMS_BRAND_5ZIGEN"),
+	CT_bStringHash("VISUAL_RIMS_BRAND_ADR"),
+	CT_bStringHash("VISUAL_RIMS_BRAND_BBS"),
+	CT_bStringHash("VISUAL_RIMS_BRAND_ENKEI"),
+	CT_bStringHash("VISUAL_RIMS_BRAND_KONIG"),
+	CT_bStringHash("VISUAL_RIMS_BRAND_LOWENHEART"),
+	CT_bStringHash("VISUAL_RIMS_BRAND_RACINGHART"),
+	CT_bStringHash("VISUAL_RIMS_BRAND_OZ"),
+	CT_bStringHash("VISUAL_RIMS_BRAND_VOLK"),
+	CT_bStringHash("VISUAL_RIMS_BRAND_RAJA")
 };
 
 // Default values for Vinyl Groups if _VinylGroups.ini is N/A
@@ -213,32 +216,32 @@ int DefaultVinylGroupIndexes[]
 	31, 0, 1, 2, 3, 4, 5, 6, 7, 8
 };
 
-char* DefaultVinylGroupStrings[]
+DWORD DefaultVinylGroupStrings[]
 {
-	(char*)"CO_VINYL_CUSTOM",
-	(char*)"CO_VINYL_FLAME",
-	(char*)"CO_VINYL_TRIBAL",
-	(char*)"CO_VINYL_STRIPE",
-	(char*)"CO_VINYL_RACE_FLAG",
-	(char*)"CO_VINYL_NATIONAL_FLAG",
-	(char*)"CO_VINYL_BODY",
-	(char*)"CO_VINYL_UNIQUE",
-	(char*)"CO_VINYL_CONTEST",
-	(char*)"CO_VINYL_SPECIAL"
+	CT_bStringHash("CO_VINYL_CUSTOM"),
+	CT_bStringHash("CO_VINYL_FLAME"),
+	CT_bStringHash("CO_VINYL_TRIBAL"),
+	CT_bStringHash("CO_VINYL_STRIPE"),
+	CT_bStringHash("CO_VINYL_RACE_FLAG"),
+	CT_bStringHash("CO_VINYL_NATIONAL_FLAG"),
+	CT_bStringHash("CO_VINYL_BODY"),
+	CT_bStringHash("CO_VINYL_UNIQUE"),
+	CT_bStringHash("CO_VINYL_CONTEST"),
+	CT_bStringHash("CO_VINYL_SPECIAL")
 };
 
-char* DefaultVinylGroupTextures[]
+DWORD DefaultVinylGroupTextures[]
 {
-	(char*)"VINYL_GROUP_CUSTOM",
-	(char*)"VINYL_GROUP_FLAMES",
-	(char*)"VINYL_GROUP_TRIBAL",
-	(char*)"VINYL_GROUP_STRIPES",
-	(char*)"VINYL_GROUP_RACING_FLAG",
-	(char*)"VINYL_GROUP_NATIONAL_FLAG",
-	(char*)"VINYL_GROUP_BODY",
-	(char*)"VINYL_GROUP_UNIQUE",
-	(char*)"VINYL_GROUP_CONTEST",
-	(char*)"VINYL_GROUP_SPECIAL"
+	CT_bStringHash("VINYL_GROUP_CUSTOM"),
+	CT_bStringHash("VINYL_GROUP_FLAMES"),
+	CT_bStringHash("VINYL_GROUP_TRIBAL"),
+	CT_bStringHash("VINYL_GROUP_STRIPES"),
+	CT_bStringHash("VINYL_GROUP_RACING_FLAG"),
+	CT_bStringHash("VINYL_GROUP_NATIONAL_FLAG"),
+	CT_bStringHash("VINYL_GROUP_BODY"),
+	CT_bStringHash("VINYL_GROUP_UNIQUE"),
+	CT_bStringHash("VINYL_GROUP_CONTEST"),
+	CT_bStringHash("VINYL_GROUP_SPECIAL")
 };
 
 bool DefaultVinylGroupAltCameras[]
@@ -250,28 +253,28 @@ bool DefaultVinylGroupAltCameras[]
 #define DefaultPaintBrandCount 7
 #define MaximumPaintBrandCount 64
 
-char* DefaultPaintBrandNames[]
+DWORD DefaultPaintBrandNames[]
 {
-	(char*)"",
-	(char*)"GLOSS",
-	(char*)"METAL",
-	(char*)"PEARL",
-	(char*)"TRAFFIC",
-	(char*)"COP",
-	(char*)"RIM",
-	(char*)"VINYL"
+	CT_bStringHash(""),
+	CT_bStringHash("GLOSS"),
+	CT_bStringHash("METAL"),
+	CT_bStringHash("PEARL"),
+	CT_bStringHash("TRAFFIC"),
+	CT_bStringHash("COP"),
+	CT_bStringHash("RIM"),
+	CT_bStringHash("VINYL")
 };
 
-char* DefaultPaintBrandStrings[]
+DWORD DefaultPaintBrandStrings[]
 {
-	(char*)"CP_FILTER_CUSTOM",
-	(char*)"CP_FILTER_GLOSS",
-	(char*)"CP_FILTER_METALLIC",
-	(char*)"CP_FILTER_PEARL",
-	(char*)"CP_FILTER_TRAFFIC",
-	(char*)"CP_FILTER_COP",
-	(char*)"CP_FILTER_RIM",
-	(char*)"CP_FILTER_VINYL"
+	CT_bStringHash("CP_FILTER_CUSTOM"),
+	CT_bStringHash("CP_FILTER_GLOSS"),
+	CT_bStringHash("CP_FILTER_METALLIC"),
+	CT_bStringHash("CP_FILTER_PEARL"),
+	CT_bStringHash("CP_FILTER_TRAFFIC"),
+	CT_bStringHash("CP_FILTER_COP"),
+	CT_bStringHash("CP_FILTER_RIM"),
+	CT_bStringHash("CP_FILTER_VINYL")
 };
 
 bool UnifyPaints = 1;
@@ -297,36 +300,36 @@ int PaintCarSlotIDsToLookFor[]
 // Default values for Vinyl Groups if _CopDestroyedStrings.ini is N/A
 #define DefaultCopDestroyedStringCount 11
 
-char* DefaultCopDestroyedStringPVehicles[]
+DWORD DefaultCopDestroyedStringPVehicles[]
 {
-	(char*)"",
-	(char*)"copcross",
-	(char*)"copsport",
-	(char*)"copmidsize",
-	(char*)"copghost",
-	(char*)"copgto",
-	(char*)"copgtoghost",
-	(char*)"copsporthench",
-	(char*)"copsportghost",
-	(char*)"copsuv",
-	(char*)"copsuvpatrol",
-	(char*)"copsuvl"
+	CT_Attrib_StringToLowerCaseKey(""),
+	CT_Attrib_StringToLowerCaseKey("copcross"),
+	CT_Attrib_StringToLowerCaseKey("copsport"),
+	CT_Attrib_StringToLowerCaseKey("copmidsize"),
+	CT_Attrib_StringToLowerCaseKey("copghost"),
+	CT_Attrib_StringToLowerCaseKey("copgto"),
+	CT_Attrib_StringToLowerCaseKey("copgtoghost"),
+	CT_Attrib_StringToLowerCaseKey("copsporthench"),
+	CT_Attrib_StringToLowerCaseKey("copsportghost"),
+	CT_Attrib_StringToLowerCaseKey("copsuv"),
+	CT_Attrib_StringToLowerCaseKey("copsuvpatrol"),
+	CT_Attrib_StringToLowerCaseKey("copsuvl")
 };
 
-char* DefaultCopDestroyedStrings[]
+DWORD DefaultCopDestroyedStrings[]
 {
-	(char*)"HUD_COPDESTROYED_DEFAULT",
-	(char*)"HUD_COPDESTROYED_COPCROSS",
-	(char*)"HUD_COPDESTROYED_COPCROSS",
-	(char*)"HUD_COPDESTROYED_COPMIDSIZE",
-	(char*)"HUD_COPDESTROYED_COPGHOST",
-	(char*)"HUD_COPDESTROYED_COPGTO",
-	(char*)"HUD_COPDESTROYED_COPGTOGHOST",
-	(char*)"HUD_COPDESTROYED_COPSPORTHENCH",
-	(char*)"HUD_COPDESTROYED_COPSPORTGHOST",
-	(char*)"HUD_COPDESTROYED_COPSUV",
-	(char*)"HUD_COPDESTROYED_COPSUV",
-	(char*)"HUD_COPDESTROYED_COPSUVL"
+	CT_bStringHash("HUD_COPDESTROYED_DEFAULT"),
+	CT_bStringHash("HUD_COPDESTROYED_COPCROSS"),
+	CT_bStringHash("HUD_COPDESTROYED_COPCROSS"),
+	CT_bStringHash("HUD_COPDESTROYED_COPMIDSIZE"),
+	CT_bStringHash("HUD_COPDESTROYED_COPGHOST"),
+	CT_bStringHash("HUD_COPDESTROYED_COPGTO"),
+	CT_bStringHash("HUD_COPDESTROYED_COPGTOGHOST"),
+	CT_bStringHash("HUD_COPDESTROYED_COPSPORTHENCH"),
+	CT_bStringHash("HUD_COPDESTROYED_COPSPORTGHOST"),
+	CT_bStringHash("HUD_COPDESTROYED_COPSUV"),
+	CT_bStringHash("HUD_COPDESTROYED_COPSUV"),
+	CT_bStringHash("HUD_COPDESTROYED_COPSUVL")
 };
 
 
@@ -337,10 +340,9 @@ struct MainSection
 	bool ForceLODA;
 	int EngineType;
 	bool ScaleBrakesWithRims;
-	bool RotatingBrakeDiscs;
 	bool ListAttachmentsUnderParts;
+	bool ListDamageUnderParts;
 	bool NISCar;
-	bool UseDamageSlotsForCustomization;
 };
 
 struct TextureSection
@@ -351,6 +353,45 @@ struct TextureSection
 	bool Reverse;
 	bool BrakelightOnfInGame;
 	bool TireInnerMask;
+};
+
+struct CarRenderInfoSection
+{
+	bool NeonMarkers;
+	bool RotatingBrakeDiscs;              // Was in [Main], still read from there
+	bool UseDamageSlotsForCustomization;  // Was in [Main], still read from there
+	// Markered parts without their marker aren't drawn instead of sitting at the car's origin
+	bool HideNoMarkerSpoiler;              // The marker the spoiler is drawn on: SPOILER2 for USEMARKER2 when there is one, else SPOILER; upgraded spoilers only (stock ones are modelled in place)
+	bool HideNoMarkerRoofScoop;            // ROOF_SCOOP
+	bool HideNoMarkerFrontPlate;          // FRONT_LICENSE_PLATE, or a plate baked into the meshes (CalculatePlateMarkersFromMesh)
+	bool HideNoMarkerRearPlate;           // REAR_LICENSE_PLATE, or a plate baked into the meshes (CalculatePlateMarkersFromMesh)
+	bool CalculatePlateMarkersFromMesh;   // Plates without markers go on the plates baked into the meshes (LICENSEPLATE)
+	bool DamageZoneTextures;              // Meshes textured DAMAGE0_FRONT etc. show the DAMAGE0 texture once their damage zone is damaged, hidden (DEFAULTALPHA) until then
+	bool HideNoMarkerAttachment[10];       // HideNoMarkerAttachment0-9: not documented and not used yet, for when attachments get placed on markers
+};
+
+// Emitter group keys of the break effects, 0 for none (CarEffectPositions.h)
+struct EffectsSection
+{
+	unsigned int Radiator;
+	unsigned int Windshield;
+	unsigned int WindowRear;
+	unsigned int WindowLeftFront;
+	unsigned int WindowLeftRear;
+	unsigned int WindowRightFront;
+	unsigned int WindowRightRear;
+	unsigned int HeadlightLeft;
+	unsigned int HeadlightRight;
+	unsigned int HeadlightCentre;
+	unsigned int BrakelightLeft;
+	unsigned int BrakelightRight;
+	unsigned int BrakelightCentre;
+	unsigned int SideMirrorLeft;
+	unsigned int SideMirrorRight;
+	unsigned int LicensePlateFront;
+	unsigned int LicensePlateRear;
+	bool SideMirrorsFall;   // Broken mirrors and plates fall off (CarRenderInfoRenderRewrite only)
+	bool LicensePlatesFall;
 };
 
 struct CategorySection
@@ -375,6 +416,28 @@ struct PartsSection
 	bool Taillights;
 	bool Mirrors;
 	int Attachments;
+	bool DamageFrontWindow;
+	bool DamageBody;
+	bool DamageCopLights;
+	bool DamageCopSpoiler;
+	bool DamageFrontWheel;
+	bool DamageLeftBrakelight;
+	bool DamageRightBrakelight;
+	bool DamageLeftHeadlight;
+	bool DamageRightHeadlight;
+	bool DamageHood;
+	bool DamageBushguard;
+	bool DamageFrontBumper;
+	bool DamageRightDoor;
+	bool DamageRightRearDoor;
+	bool DamageTrunk;
+	bool DamageRearBumper;
+	bool DamageRearLeftWindow;
+	bool DamageFrontLeftWindow;
+	bool DamageFrontRightWindow;
+	bool DamageRearRightWindow;
+	bool DamageLeftDoor;
+	bool DamageLeftRearDoor;
 };
 
 struct PerformanceSection
@@ -440,6 +503,29 @@ struct IconsSection
 	DWORD PartsAttachment7;
 	DWORD PartsAttachment8;
 	DWORD PartsAttachment9;
+	DWORD PartsDamage; // Damage parts sub menu
+	DWORD PartsDamageFrontWindow;
+	DWORD PartsDamageBody;
+	DWORD PartsDamageCopLights;
+	DWORD PartsDamageCopSpoiler;
+	DWORD PartsDamageFrontWheel;
+	DWORD PartsDamageLeftBrakelight;
+	DWORD PartsDamageRightBrakelight;
+	DWORD PartsDamageLeftHeadlight;
+	DWORD PartsDamageRightHeadlight;
+	DWORD PartsDamageHood;
+	DWORD PartsDamageBushguard;
+	DWORD PartsDamageFrontBumper;
+	DWORD PartsDamageRightDoor;
+	DWORD PartsDamageRightRearDoor;
+	DWORD PartsDamageTrunk;
+	DWORD PartsDamageRearBumper;
+	DWORD PartsDamageRearLeftWindow;
+	DWORD PartsDamageFrontLeftWindow;
+	DWORD PartsDamageFrontRightWindow;
+	DWORD PartsDamageRearRightWindow;
+	DWORD PartsDamageLeftDoor;
+	DWORD PartsDamageLeftRearDoor;
 	DWORD Performance;
 	DWORD PerformanceEngine;
 	DWORD PerformanceTransmission;
@@ -720,6 +806,31 @@ struct NamesSection
 	DWORD PartsAttachment7;
 	DWORD PartsAttachment8;
 	DWORD PartsAttachment9;
+	DWORD PartsDamage; // Damage parts sub menu
+	DWORD PartsDamageFrontWindow;
+	DWORD PartsDamageBody;
+	DWORD PartsDamageCopLights;
+	DWORD PartsDamageCopSpoiler;
+	DWORD PartsDamageFrontWheel;
+	DWORD PartsDamageLeftBrakelight;
+	DWORD PartsDamageRightBrakelight;
+	DWORD PartsDamageLeftHeadlight;
+	DWORD PartsDamageRightHeadlight;
+	DWORD PartsDamageHood;
+	DWORD PartsDamageBushguard;
+	DWORD PartsDamageFrontBumper;
+	DWORD PartsDamageRightDoor;
+	DWORD PartsDamageRightRearDoor;
+	DWORD PartsDamageTrunk;
+	DWORD PartsDamageRearBumper;
+	DWORD PartsDamageRearLeftWindow;
+	DWORD PartsDamageFrontLeftWindow;
+	DWORD PartsDamageFrontRightWindow;
+	DWORD PartsDamageRearRightWindow;
+	DWORD PartsDamageLeftDoor;
+	DWORD PartsDamageLeftRearDoor;
+	DWORD PartsFilterNormal; // Parts filter labels (L1/R1, parts with carbon fibre versions)
+	DWORD PartsFilterCarbon;
 	DWORD Performance;
 	DWORD PerformanceEngine;
 	DWORD PerformanceTransmission;
@@ -985,10 +1096,35 @@ struct CamerasSection
 	DWORD PartsAttachment7;
 	DWORD PartsAttachment8;
 	DWORD PartsAttachment9;
+	DWORD PartsDamage; // Damage parts sub menu
+	DWORD PartsDamageFrontWindow;
+	DWORD PartsDamageBody;
+	DWORD PartsDamageCopLights;
+	DWORD PartsDamageCopSpoiler;
+	DWORD PartsDamageFrontWheel;
+	DWORD PartsDamageLeftBrakelight;
+	DWORD PartsDamageRightBrakelight;
+	DWORD PartsDamageLeftHeadlight;
+	DWORD PartsDamageRightHeadlight;
+	DWORD PartsDamageHood;
+	DWORD PartsDamageBushguard;
+	DWORD PartsDamageFrontBumper;
+	DWORD PartsDamageRightDoor;
+	DWORD PartsDamageRightRearDoor;
+	DWORD PartsDamageTrunk;
+	DWORD PartsDamageRearBumper;
+	DWORD PartsDamageRearLeftWindow;
+	DWORD PartsDamageFrontLeftWindow;
+	DWORD PartsDamageFrontRightWindow;
+	DWORD PartsDamageRearRightWindow;
+	DWORD PartsDamageLeftDoor;
+	DWORD PartsDamageLeftRearDoor;
 	DWORD VisualPaint;
 	DWORD VisualVinyls;
 	DWORD VisualVinylsGroup;
 	DWORD VisualRimPaint;
+	DWORD VisualRimPaintRear;
+	DWORD VisualRimPaintAll;
 	DWORD VisualWindowTint;
 	DWORD VisualDecals;
 	DWORD VisualDecalsWindshield;
@@ -1105,6 +1241,8 @@ struct CarConfig
 	CarTypeInfo* pCarTypeInfo;
 	MainSection Main;
 	TextureSection Textures;
+	CarRenderInfoSection CarRenderInfo;
+	EffectsSection Effects;
 	CategorySection Category;
 	PartsSection Parts;
 	PerformanceSection Performance;
@@ -1136,6 +1274,47 @@ struct CarConfigList : std::vector<CarConfig>
 };
 
 CarConfigList CarConfigs;
+
+// Damage part menus ([CarRenderInfo] UseDamageSlotsForCustomization), one per damage slot from CARSLOTID_DAMAGE_FRONT_WINDOW.
+// [Parts] Damage<Slot> enables them, [Icons], [Names] and [Cameras] PartsDamage<Slot> set them up. An empty camera is the closest regular part menu's (FindScreenCameraInfo).
+bool IsDamagePartMenu(int MenuID)
+{
+	return MenuID >= MenuID::Customize_Parts_DamageFirst && MenuID <= MenuID::Customize_Parts_DamageLast;
+}
+
+bool CarConfig_HasDamagePartMenus(CarConfig& TheCarConfig)
+{
+	if (!TheCarConfig.CarRenderInfo.UseDamageSlotsForCustomization) return false;
+
+	PartsSection& Parts = TheCarConfig.Parts;
+	return Parts.DamageFrontWindow
+		|| Parts.DamageBody
+		|| Parts.DamageCopLights
+		|| Parts.DamageCopSpoiler
+		|| Parts.DamageFrontWheel
+		|| Parts.DamageLeftBrakelight
+		|| Parts.DamageRightBrakelight
+		|| Parts.DamageLeftHeadlight
+		|| Parts.DamageRightHeadlight
+		|| Parts.DamageHood
+		|| Parts.DamageBushguard
+		|| Parts.DamageFrontBumper
+		|| Parts.DamageRightDoor
+		|| Parts.DamageRightRearDoor
+		|| Parts.DamageTrunk
+		|| Parts.DamageRearBumper
+		|| Parts.DamageRearLeftWindow
+		|| Parts.DamageFrontLeftWindow
+		|| Parts.DamageFrontRightWindow
+		|| Parts.DamageRearRightWindow
+		|| Parts.DamageLeftDoor
+		|| Parts.DamageLeftRearDoor;
+}
+
+bool HasDamagePartMenus(int CarTypeID)
+{
+	return CarConfig_HasDamagePartMenus(CarConfigs[CarTypeID]);
+}
 
 // _FNGFixes.ini
 struct Child
@@ -1211,6 +1390,7 @@ struct PaintGroup
 };
 
 std::vector<PaintGroup> PaintGroups;
+int RimPaintStockGroupID = -1; // Rim paint "Stock" group (LoadPaintGroups), -1 if the list was full
 
 int AvailablePaintGroups[MaximumPaintBrandCount];
 

@@ -134,6 +134,7 @@ copy "$(TargetDir)*.pdb" "G:\Oyunlar\Need for Speed Most Wanted Dirty\scripts"  
     <ClInclude Include="CustomizeShoppingCartStruct.h" />
     <ClInclude Include="FEShoppingCartItemStruct.h" />
     <ClInclude Include="CarCustomizeManagerStruct.h" />
+    <ClInclude Include="CarEffectPositions.h" />
     <ClInclude Include="UIQRCarSelectStruct.h" />
     <ClInclude Include="GarageMainScreenStruct.h" />
     <ClInclude Include="ShowcaseStruct.h" />
@@ -149,6 +150,12 @@ copy "$(TargetDir)*.pdb" "G:\Oyunlar\Need for Speed Most Wanted Dirty\scripts"  
     <ClInclude Include="eModelStruct.h" />
     <ClInclude Include="eSolid.h" />
     <ClInclude Include="eView.h" />
+    <ClInclude Include="ePoly.h" />
+    <ClInclude Include="CarRenderInfoExtra.h" />
+    <ClInclude Include="ExtraPositionMarkers.h" />
+    <ClInclude Include="LeftTireTreads.h" />
+    <ClInclude Include="TrafficPaintTrace.h" />
+    <ClInclude Include="CollisionGeometry.h" />
     <ClInclude Include="FrontEndRenderingCarStruct.h" />
     <ClInclude Include="GRaceStatus.h" />
     <ClInclude Include="GRacerInfoStruct.h" />

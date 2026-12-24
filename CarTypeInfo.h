@@ -41,6 +41,11 @@ struct CarTypeInfo
 	int Padding;
 	int DefaultBasePaint;
 
+	bool IsRacer()
+	{
+		return UsageType == CAR_USAGE_TYPE_RACING;
+	}
+
 	bool IsCop()
 	{
 		return UsageType == CAR_USAGE_TYPE_COP;

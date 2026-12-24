@@ -4,8 +4,10 @@
 #include "includes\injector\injector.hpp"
 #include "includes\ini.h"
 
-int ManuID, CarArraySize, CarCount, CarPartCount, CarPartPartsTableSize, ReplacementCar, TrafficCarCount, RacerNamesCount, FrameDelay, CarSkinCount;
-bool ManuHook, DisappearingWheelsFix, SecondaryLogoFix, ExpandMemoryPools, AddOnCopsDamageFix, HoodTrunkHingeMarkers, ForceStockPartsOnAddOnOpponents, ChallengeSeriesOpponentNameFix, CopDestroyedStringHook, DisableTextureReplacement, MyCarsBackroom, EnableFNGFixes, RandomHook, RideHeightFix, BonusCarsHook, CarSkinFix, LightMaterialCrashFix, DisableNeon, DisableLightFlareColors, DisableKitWheelModifications, ExitWorkaround, Presitter, TestCareerCustomization, LimitAdjusterCompatibility, RandomizeTraffic, ForceSignalsOn, ForceLightsOnInFE, ScalingLightFix, LightTextureSwapInFE, SeparateRims, DisableCameraAutoCenter, StockCarsHook, StockCarsShowDebugName, CopBrightLightsOrderFix, BartenderCompatibility, MempoolulatorCompatibility, ChloeCompatibility, CopSpoilerDamageFix, CareerSpecialFlagsFix, CarRenderInfoRenderRewrite, UnpaintedRimsUseStockMaterials, BrakesUseOwnLightContext, BrakesFollowEnvMapSwitch, NoEdgeOnTireLOD, FullWheelCamber, SpoilerUsesBodyRenderFlags;
+int ForceLightFlaresOn, ManuID, CarArraySize, CarCount, CarPartCount, CarPartPartsTableSize, ReplacementCar, TrafficCarCount, RacerNamesCount, FrameDelay, CarSkinCount;
+bool ManuHook, DisappearingWheelsFix, SecondaryLogoFix, ExpandMemoryPools, AddOnCopsDamageFix, HoodTrunkHingeMarkers, ForceStockPartsOnAddOnOpponents, ChallengeSeriesOpponentNameFix, CopDestroyedStringHook, DisableTextureReplacement, MyCarsBackroom, EnableFNGFixes, RandomHook, RideHeightFix, BonusCarsHook, CarSkinFix, LightMaterialCrashFix, DisableNeon, DisableLightFlareColors, DisableKitWheelModifications, ExitWorkaround, Presitter, TestCareerCustomization, LimitAdjusterCompatibility, RandomizeTraffic, ForceSignalsOn, ForceLightsOnInFE, ScalingLightFix, LightTextureSwapInFE, SeparateRims, DisableCameraAutoCenter, StockCarsHook, StockCarsShowDebugName, CopBrightLightsOrderFix, BartenderCompatibility, MempoolulatorCompatibility, ChloeCompatibility, CopSpoilerDamageFix, CareerSpecialFlagsFix, CarRenderInfoRenderRewrite, UnpaintedRimsUseStockMaterials, BrakesUseOwnLightContext, BrakesFollowEnvMapSwitch, NoEdgeOnTireLOD, FullWheelCamber, SpoilerUsesBodyRenderFlags, MirrorLeftTireTreads, DisableExtraPositionMarkers, DisableCalculatePlateMarkersFromMesh, TraceTrafficPaint, RepaintReusedTraffic, AnySizeWheelComposite;
+int AnySizeSkinComposite; // -1: refuse vinyls of other sizes than the skin, 0: off (the game's own code), 1: scale them
+int NoFullDamageAfterTotaled; // 0: off, 1: racers only, 2: all cars
 
 #include "InGameFunctions.h"
 #include "GlobalVariables.h"
@@ -22,7 +24,10 @@ bool ManuHook, DisappearingWheelsFix, SecondaryLogoFix, ExpandMemoryPools, AddOn
 #include "CustomizeShoppingCart.h"
 #include "FEShoppingCartItem.h"
 #include "CarRenderInfo.h"
+#include "ExtraPositionMarkers.h"
+#include "CollisionGeometry.h"
 #include "RideInfo.h"
+#include "TrafficPaintTrace.h"
 #include "PursuitBoard.h"
 #include "GRacerInfo.h"
 #include "CarCustomizeManager.h"
@@ -72,14 +77,18 @@ int Init()
 	RandomHook = mINI_ReadInteger(Settings, "Main", "EnableRandomPartsHook", 1) != 0;
 	BonusCarsHook = mINI_ReadInteger(Settings, "Main", "EnableBonusCarsHook", 0) != 0;
 	Presitter = mINI_ReadInteger(Settings, "Main", "EnablePresitter", 1) != 0;
-	RandomizeTraffic = mINI_ReadInteger(Settings, "Main", "RandomizeTraffic", 0) != 0;
+	int RandomizeTrafficMode = mINI_ReadInteger(Settings, "Main", "RandomizeTraffic", 0);
+	RandomizeTraffic = RandomizeTrafficMode != 0;
+	RepaintReusedTraffic = RandomizeTrafficMode >= 2; // Traffic cars placed again get a new paint
 	SeparateRims = mINI_ReadInteger(Settings, "Main", "SeparateRims", mINI_ReadInteger(Settings, "Main", "SeperateRims", 1)) != 0; // Backwards compatibility for typo in ini
+	AnySizeWheelComposite = mINI_ReadInteger(Settings, "Main", "AnySizeWheelComposite", 1) != 0;
+	AnySizeSkinComposite = mINI_ReadInteger(Settings, "Main", "AnySizeSkinComposite", 1);
 
 	// StockCars
 	StockCarsHook = mINI_ReadInteger(Settings, "StockCars", "EnableStockCarsHook", mINI_ReadInteger(Settings, "Main", "EnableStockCarsHook", 1)) != 0; // Older ini files have it in [Main]
 	StockCarsListOptions[UnlimiterStableCarGroup_StockPlayerUsable] = mINI_ReadInteger(Settings, "StockCars", "ListStockCars", 1);
-	StockCarsListOptions[UnlimiterStableCarGroup_DebugPlayerUsable] = mINI_ReadInteger(Settings, "StockCars", "ListDebugCars", 1);
-	StockCarsListOptions[UnlimiterStableCarGroup_NonPlayerUsable] = mINI_ReadInteger(Settings, "StockCars", "ListNonPlayerUsableCars", 1);
+	StockCarsListOptions[UnlimiterStableCarGroup_DebugPlayerUsable] = mINI_ReadInteger(Settings, "StockCars", "ListDebugCars", 0);
+	StockCarsListOptions[UnlimiterStableCarGroup_NonPlayerUsable] = mINI_ReadInteger(Settings, "StockCars", "ListNonPlayerUsableCars", 0);
 	StockCarsListOptions[UnlimiterStableCarGroup_WithoutModel] = mINI_ReadInteger(Settings, "StockCars", "ListCarsWithoutModel", 0);
 	// Failsafe: with no group to list, use the stock cars of the profile itself (vanilla)
 	if (!StockCarsListOptions[UnlimiterStableCarGroup_StockPlayerUsable] && !StockCarsListOptions[UnlimiterStableCarGroup_DebugPlayerUsable]
@@ -100,6 +109,7 @@ int Init()
 	CopBrightLightsOrderFix = mINI_ReadInteger(Settings, "Fixes", "CopBrightLightsOrderFix", 1) != 0;
 	CopSpoilerDamageFix = mINI_ReadInteger(Settings, "Fixes", "CopSpoilerDamageFix", 1) != 0;
 	CareerSpecialFlagsFix = mINI_ReadInteger(Settings, "Fixes", "CareerSpecialFlagsFix", 1) != 0;
+	NoFullDamageAfterTotaled = mINI_ReadInteger(Settings, "Fixes", "NoFullDamageAfterTotaled", 2);
 
 	// Misc
 	ExpandMemoryPools = mINI_ReadInteger(Settings, "Misc", "ExpandMemoryPools", 1) != 0;
@@ -109,6 +119,9 @@ int Init()
 	LightTextureSwapInFE = mINI_ReadInteger(Settings, "Misc", "LightTextureSwapInFE", 1) != 0;
 	CarSkinCount = mINI_ReadInteger(Settings, "Misc", "CarSkinCount", 20);
 	DisableCameraAutoCenter = mINI_ReadInteger(Settings, "Misc", "DisableCameraAutoCenter", 0) != 0;
+	FilterDecalsByInitials = min(max(mINI_ReadInteger(Settings, "Misc", "FilterDecalsByInitials", 1), 0), 2);
+	FilterPlatesByInitials = min(max(mINI_ReadInteger(Settings, "Misc", "FilterPlatesByInitials", 1), 0), 2);
+	FilterPartsByMaterial = mINI_ReadInteger(Settings, "Misc", "FilterPartsByMaterial", 1) != 0;
 	CarRenderInfoRenderRewrite = mINI_ReadInteger(Settings, "Misc", "CarRenderInfoRenderRewrite", 0) != 0;
 
 	// CarRenderInfoRenderRewrite
@@ -118,15 +131,30 @@ int Init()
 	NoEdgeOnTireLOD = mINI_ReadInteger(Settings, "CarRenderInfoRenderRewrite", "NoEdgeOnTireLOD", 1) != 0;
 	FullWheelCamber = mINI_ReadInteger(Settings, "CarRenderInfoRenderRewrite", "FullWheelCamber", 1) != 0;
 	SpoilerUsesBodyRenderFlags = mINI_ReadInteger(Settings, "CarRenderInfoRenderRewrite", "SpoilerUsesBodyRenderFlags", 1) != 0;
+	MirrorLeftTireTreads = mINI_ReadInteger(Settings, "CarRenderInfoRenderRewrite", "MirrorLeftTireTreads", 1) != 0;
+
+	// Neon
+	NeonLineWidthUnderglow = mINI_ReadFloat(Settings, "Neon", "LineWidthUnderglow", 0.0175f);
+	NeonLineWidthEngine = mINI_ReadFloat(Settings, "Neon", "LineWidthEngine", 0.0175f);
+	NeonLineWidthCabin = mINI_ReadFloat(Settings, "Neon", "LineWidthCabin", 0.0175f);
+	NeonLineWidthTrunk = mINI_ReadFloat(Settings, "Neon", "LineWidthTrunk", 0.0175f);
+	NeonHaloWidthEngine = mINI_ReadFloat(Settings, "Neon", "HaloWidthEngine", 10.0f);
+	NeonHaloAlphaEngine = mINI_ReadFloat(Settings, "Neon", "HaloAlphaEngine", 0.3f);
+	NeonHaloWidthTrunk = mINI_ReadFloat(Settings, "Neon", "HaloWidthTrunk", 3.5f);
+	NeonHaloAlphaTrunk = mINI_ReadFloat(Settings, "Neon", "HaloAlphaTrunk", 0.35f);
 
 	// Debug
 	DisableTextureReplacement = mINI_ReadInteger(Settings, "Debug", "DisableTextureReplacement", 0) != 0;
 	DisableNeon = mINI_ReadInteger(Settings, "Debug", "DisableNeon", 0) != 0;
 	DisableLightFlareColors = mINI_ReadInteger(Settings, "Debug", "DisableLightFlareColors", 0) != 0;
+	DisableExtraPositionMarkers = mINI_ReadInteger(Settings, "Debug", "DisableExtraPositionMarkers", 0) != 0;
+	DisableCalculatePlateMarkersFromMesh = mINI_ReadInteger(Settings, "Debug", "DisableCalculatePlateMarkersFromMesh", 0) != 0;
+	TraceTrafficPaint = mINI_ReadInteger(Settings, "Debug", "TraceTrafficPaint", 0) != 0;
 	DisableKitWheelModifications = mINI_ReadInteger(Settings, "Debug", "DisableKitWheelModifications", 0) != 0;
 	ExitWorkaround = mINI_ReadInteger(Settings, "Debug", "ExitWorkaround", 1) != 0;
 	TestCareerCustomization = mINI_ReadInteger(Settings, "Debug", "TestCareerCustomization", 0) != 0;
 	ForceSignalsOn = mINI_ReadInteger(Settings, "Debug", "ForceSignalsOn", 0) != 0;
+	ForceLightFlaresOn = mINI_ReadInteger(Settings, "Debug", "ForceLightFlaresOn", 0);
 
 	// Check compatibility
 	BETACompatibility = GetModuleHandleA("NFSMWBeta.asi") ? 1 : 0;
@@ -226,6 +254,8 @@ int Init()
 
 		// Spoiler
 		injector::WriteMemory(0x8B7FCC, &CustomizeSpoiler_Setup, true); // CustomizeSpoiler::vtable
+		injector::WriteMemory(0x8B7FC0, &CustomizeSpoiler_NotificationMessage, true); // CustomizeSpoiler::vtable, no group switching without a spoiler marker
+		injector::WriteMemory(0x8B7FC8, &CustomizeSpoiler_RefreshHeader, true); // CustomizeSpoiler::vtable, empty groups: 0/0 and no part details
 		injector::MakeCALL(0x7C0248, CustomizeSpoiler_Setup, true); // CustomizeSpoiler::CustomizeSpoiler
 		injector::MakeJMP(0x7B76C0, CustomizeSpoiler_BuildPartOptionListFromFilter, true); // 4 references
 
@@ -273,6 +303,9 @@ int Init()
 		// Decals
 		injector::MakeJMP(0x7A7030, CustomizeDecals_GetSlotIDFromCategory, true); // 3 references
 		injector::WriteMemory<int>(0x7BCF14, 0x608, true); // CustomizationScreen::CustomizationScreen
+		injector::WriteMemory(0x8B7F04, &CustomizeDecals_RefreshHeader, true); // CustomizeDecals::vtable, INITIAL text
+		injector::MakeJMP(0x7B83A0, CustomizeDecals_BuildDecalList, true); // CustomizeDecals::BuildDecalList, colour and initial filters (Setup, NotificationMessage)
+		injector::WriteMemory(0x8B7EFC, &CustomizeDecals_NotificationMessage, true); // CustomizeDecals::vtable, L1/R1 initials, PAD_BUTTON4 black/white
 
 		// HUD Color
 		injector::WriteMemory(0x8B7ED0, &CustomizeHUDColor_RefreshHeader, true); // CustomizeHUDColor::vtable
@@ -299,11 +332,35 @@ int Init()
 		
 		// Vinyls (Counts are initialized in UnlimiterData.h)
 
+		// Composite rims and skins from textures of any size
+		// AnySizeSkinComposite scales (1) or refuses (-1) vinyls of other sizes than the skin
+		if (AnySizeSkinComposite)
+		{
+			injector::MakeCALL(0x749947, CompositeSkin8_AnySize, true); // CompositeSkin
+			injector::MakeCALL(0x74999C, CompositeSkin32_AnySize, true); // CompositeSkin
+			injector::MakeCALL(0x749961, DumpPreComp_AnySize, true); // CompositeSkin
+			injector::MakeCALL(0x74997F, DumpPreComp_AnySize, true); // CompositeSkin
+		}
+
+		// 4th vinyl remap colour, driven by purple
+		injector::MakeCALL(0x7497C3, CompositeSkin_GetRemapPalette, true); // CompositeSkin(RideInfo*), REMAP
+		injector::MakeCALL(0x73AFFB, GetBlendColour_RemapColours, true); // RemapColour
+		injector::MakeCALL(0x73B225, GetBlendColour_RemapColours, true); // CompositeSkin32
+		injector::MakeCALL(0x748E73, GetBlendColour_RemapColours, true); // CompositeSkin(SkinCompositeParams*), vinyl texels
+		injector::MakeCALL(0x74905F, GetBlendColour_RemapColours, true); // CompositeSkin(SkinCompositeParams*), vinyl palette
+
 		// Fix rear rims
 		injector::MakeCALL(0x7498D0, CompositeRim, true); // CompositeSkin
 		hb_GetTempCarSkinTextures.fun = injector::MakeCALL(0x751A85, GetTempCarSkinTextures, true).get(); // GetUsedCarTextureInfo
 		injector::WriteMemory<DWORD>(0x7529CD, 0x154, true); // LoadedWheel::LoadedWheel, Seperate rear rims and fix them in game
-		injector::MakeJMP(0x74F40B, CarRenderInfo_Render_RearWheelLightMaterialCodeCave, true); // CarRenderInfo::Render
+		injector::MakeJMP(0x74F3BE, CarRenderInfo_Render_PaintRimsCodeCave, true); // CarRenderInfo::Render, paints both rims and puts stock materials back on unpainted ones
+		injector::MakeCALL(0x7B1691, CarCustomizeManager_CanTradeIn, true); // CustomizationScreen::RefreshHeader, no trade-in for rear rim paint
+		injector::MakeCALL(0x7B588B, CarCustomizeManager_CanTradeIn, true); // CarCustomizeManager::AddToCart
+		injector::MakeCALL(0x7B58DF, CarCustomizeManager_CanTradeIn, true); // CarCustomizeManager::AddToCart
+		injector::MakeCALL(0x74F9F8, CarRenderInfo_RenderPart_RearRim, true); // CarRenderInfo::Render, rear right rim with rear rim paint
+		injector::MakeCALL(0x74FA49, CarRenderInfo_RenderPart_RearRim, true); // CarRenderInfo::Render, rear right rim (extra rear tire offset)
+		injector::MakeCALL(0x74FC53, CarRenderInfo_RenderPart_RearRim, true); // CarRenderInfo::Render, rear left rim
+		injector::MakeCALL(0x74FCA2, CarRenderInfo_RenderPart_RearRim, true); // CarRenderInfo::Render, rear left rim (extra rear tire offset)
 
 		// Custom part costs
 		injector::MakeJMP(0x7AEF70, CarCustomizeManager_GetPartPrice, true); // 4 references
@@ -324,6 +381,18 @@ int Init()
 		// Damage lights
 		injector::MakeCALL(0x74293C, CarRenderInfo_SetPlayerDamage_Hook, true); // CarRenderInfo::SetDamageInfo
 
+		injector::MakeJMP(0x69C300, DamageVehicle_OnImpactCodeCave, true); // DamageVehicle::OnImpact: light damage, last hit zone
+
+		// Totaled cars are only damaged where they were hit
+		if (NoFullDamageAfterTotaled)
+		{
+			injector::MakeJMP(0x69C57E, DamageVehicle_DestroyCodeCave, true); // DamageVehicle::Destroy
+			injector::WriteMemory<unsigned char>(0x68CCEF, 0xEB, true); // DamageRacer::IsLightDamaged: not every light when totaled
+		}
+
+		// Damage zone textures
+		injector::MakeCALL(0x7564E5, CarRenderInfo_SetDamageInfo_Hook, true); // CarRenderConn::Update
+
 		// Fix Service Crash
 		injector::MakeJMP(0x6E9E40, Sim_Connection_Service_NullCheckCodeCave, true); //Sim::Connection::Service
 
@@ -334,31 +403,61 @@ int Init()
 			hb_CarRenderInfo_DrawAmbientShadow.fun = injector::MakeCALL(0x74E839, CarRenderInfo_DrawAmbientShadow_Hook, true).get(); // CarRenderInfo::Render
 			injector::MakeJMP(0x744491, CarRenderInfo_DrawAmbientShadow_ShadowColorCodeCave, true);
 
-			injector::WriteMemory<float*>(0x743F4E, &CarDistMax, true); // CarRenderInfo::DrawAmbientShadow
-			injector::WriteMemory<float*>(0x743F75, &CarDistMax, true);
-			injector::WriteMemory<float*>(0x743F61, &CarDistMult, true);
-			injector::WriteMemory<float*>(0x744462, &CarDistBright, true);
-			injector::WriteMemory<float*>(0x74446A, &CarShadBright, true);
+			// CarRenderInfo::DrawAmbientShadow: vanilla values, changed only for the neon pass
 			injector::WriteMemory<float*>(0x744021, &FrontShadowSize, true);
 			injector::WriteMemory<float*>(0x744013, &RearShadowSize, true);
 			injector::WriteMemory<float*>(0x744003, &LeftShadowSize, true); // left
 			injector::WriteMemory<float*>(0x743FF2, &RightShadowSize, true); // right
 			injector::WriteMemory<float*>(0x74406A, &ShadowSunMultiplier, true);
+			injector::WriteMemory<float*>(0x74435D, &ShadowGroundLift, true);
+			injector::WriteMemory<float*>(0x7443C7, &ShadowGroundLift, true);
+		}
+
+		// CarRenderInfoExtra
+		injector::MakeCALL(0x744828, VehicleRenderConn_RefreshRenderInfo_Hook, true); // RefreshAllFrontEndCarRenderInfos
+		injector::MakeJMP(0x744DC3, VehicleRenderConn_RefreshRenderInfo_Hook, true);
+		injector::MakeCALL(0x745175, VehicleRenderConn_RefreshRenderInfo_Hook, true); // RefreshAllRenderInfo
+		injector::MakeCALL(0x6649ED, LoadGlobalChunks_LoadPlatesPack, true); // LoadGlobalChunks: also load CARS\PLATES\GEOMETRY.BIN for the plate model (after SpeedReflect's packs)
+		injector::MakeJMP(0x6E4147, eSolidPlatInterface_LoaderPlatChunks_PlateVertexColorsCodeCave, true); // eSolidPlatInterface::LoaderPlatChunks: white plate vertex colours
+		// After every CarRenderInfo::UpdateCarParts: neon lines between the car's neon markers, the license plate's texture table
+		hb_CarRenderInfo_UpdateCarParts.fun = injector::MakeCALL(0x75FC79, CarRenderInfo_UpdateCarParts_Hook, true).get(); // CarRenderInfo::CarRenderInfo
+		injector::MakeCALL(0x756511, CarRenderInfo_UpdateFlashing_Hook, true); // CarRenderConn::Update, license plate driver names and the flashers of cars blinking after a reset
+		// Each car's racer slot into its CarRenderInfoExtra (license plate driver names), and the signals of cars that are totaled or have a blown engine on (flashers)
+		injector::WriteMemory(0x8AD868, &DrawCar_OnService_Hook, true); // DrawCar::vtable
+		injector::WriteMemory(0x8AD958, &DrawCar_OnService_Hook, true); // DrawTraffic::vtable
+		injector::MakeCALL(0x6B736C, DrawCar_OnService_Hook, true); // sub_6B7360 (from DrawRaceCar::OnService)
+		injector::MakeJMP(0x75875F, CarRenderInfo_UpdateCarParts_Hook, true); // VehiclePartDamageBehaviour::ApplyDamage
+		injector::MakeCALL(0x75A810, CarRenderInfo_UpdateCarParts_Hook, true); // VehiclePartDamageBehaviour::DamageVehicle
+		injector::MakeJMP(0x75A893, CarRenderInfo_UpdateCarParts_Hook, true); // VehiclePartDamageBehaviour::UnitTest
+		injector::MakeJMP(0x75C3F1, CarRenderInfo_UpdateCarParts_Hook, true); // VehiclePartDamageBehaviour::Reset
+		injector::MakeJMP(0x7559BB, CarRenderInfo_UpdateCarParts_CarbonPartsCodeCave, true); // CarRenderInfo::UpdateCarParts, carbon fibre texture table for any IsCarbonFibreSlot part, not only the hood
+
+		hb_CarRenderInfo_ctor.fun = injector::MakeCALL(0x760682, CarRenderInfo_ctor_Hook, true).get(); // sub_7605B0
+		injector::MakeCALL(0x760A23, CarRenderInfo_ctor_Hook, true); // FrontEndRenderingCar::ReInit
+		hb_CarRenderInfo_dtor.fun = injector::MakeCALL(0x759123, CarRenderInfo_dtor_Hook, true).get();
+		injector::MakeCALL(0x759155, CarRenderInfo_dtor_Hook, true); // FrontEndRenderingCar::~FrontEndRenderingCar
+		injector::MakeCALL(0x75C536, CarRenderInfo_dtor_Hook, true); // VehicleRenderConn::Unload
+		injector::MakeCALL(0x7609D7, CarRenderInfo_dtor_Hook, true); // FrontEndRenderingCar::ReInit
+
+		// Light flares (light flare colors) and neon lines on cars, in game and in the frontend
+		if (!DisableLightFlareColors || !DisableNeon)
+		{
+			injector::MakeCALL(0x744EEA, CarRenderInfo_RenderFlaresAndNeonLines, true); // VehicleRenderConn::RenderFlares
+
+			injector::MakeCALL(0x6DAF96, RenderFEFlares, true); // sub_6DAE20
+			injector::MakeCALL(0x6DE616, RenderFEFlares, true); // sub_6DE300
+			hb_RenderFEFlares.fun = injector::MakeCALL(0x6DF34F, RenderFEFlares, true).get(); // sub_6DE300
 		}
 
 		// Light Flare Colors
 		if (!DisableLightFlareColors)
 		{
 			injector::MakeCALL(0x75FD31, CarRenderInfo_CreateCarLightFlares, true); // CarRenderInfo::CarRenderInfo
-			injector::MakeCALL(0x744EEA, CarRenderInfo_RenderFlaresOnCar, true); // VehicleRenderConn::RenderFlares
-			injector::MakeCALL(0x7450E8, CarRenderInfo_RenderFlaresOnCar, true); // VehicleRenderConn::RenderFlares
+			injector::MakeCALL(0x7450E8, CarRenderInfo_RenderFlaresOnCar, true); // VehicleRenderConn::RenderFlares (NOS trail)
+
 
 			hb_eRenderLightFlare.fun = injector::MakeJMP(0x743235, CarRenderInfo_RenderFlaresOnCar_RenderLightFlareCodeCave, true).get(); // CarRenderInfo::RenderFlaresOnCar
 
-			injector::MakeCALL(0x6DAF96, RenderFEFlares, true); // sub_6DAE20
-			injector::MakeCALL(0x6DE616, RenderFEFlares, true); // sub_6DE300
-			hb_RenderFEFlares.fun = injector::MakeCALL(0x6DF34F, RenderFEFlares, true).get(); // sub_6DE300
-			
 			injector::MakeCALL(0x7429EB, CarRenderInfo_RenderTextureHeadlights_Hook, true); // CarRenderInfo::Render
 
 			// CarRenderInfo::RenderTextureHeadlights
@@ -431,6 +530,14 @@ int Init()
 	{
 		injector::MakeJMP(0x74E160, CarRenderInfo_Render, true); // RenderFrontEndCars, CarRenderConn::OnRender (x2), HeliRenderConn::OnRender
 		injector::MakeJMP(0x6DACA0, eViewPlatInterface_Render_SkipBrakeStripsCodeCave, true); // eViewPlatInterface::Render, hides rotor or caliper strips for RotatingBrakeDiscs
+	}
+	else
+	{
+		// [CarRenderInfo] HideNoMarkerSpoiler, HideNoMarkerRoofScoop in the game's renderer (the rewrite checks them itself)
+		injector::MakeJMP(0x74EE46, CarRenderInfo_Render_SpoilerWithoutMarkerCodeCave, true); // CarRenderInfo::Render, spoiler at the car's origin
+		injector::MakeJMP(0x74EF04, CarRenderInfo_Render_RoofScoopWithoutMarkerCodeCave, true); // CarRenderInfo::Render, roof scoop at the car's origin
+		injector::MakeJMP(0x74E9F1, CarRenderInfo_Render_CarbonPartsCodeCave, true); // CarRenderInfo::Render, carbon fibre light material for any IsCarbonFibreSlot part, not only the hood
+		injector::WriteMemory<BYTE>(0x74ECBB, 0xEB, true); // CarRenderInfo::Render, license plates on every LOD (its model is the LOD A one already), not up to mMaxLicenseLodLevel
 	}
 
 	if (MyCarsBackroom || TestCareerCustomization)
@@ -658,6 +765,7 @@ int Init()
 		injector::MakeCALL(0x75D2F6, RideInfo_SetStockParts_Traffic, true); // VehicleRenderConn::Load
 		injector::MakeCALL(0x6690C1, CarInfo_IsSkinned_Traffic, true); // PVehicle::Resource::Resource
 		injector::MakeCALL(0x75D285, CarInfo_IsSkinned_Traffic, true); // VehicleRenderConn::Load
+		if (RepaintReusedTraffic) VehicleRenderConn_TrafficRepaint_Init(); // New paint for traffic cars placed again (RandomizeTraffic = 2)
 	}
 
 	// Car Skin Fix (Requires CarSkinCount (20) x dummy skin and wheel textures in CARS\TEXTURES.BIN)
@@ -665,9 +773,7 @@ int Init()
 	{
 		// VehicleRenderConn::Load
 		injector::MakeRangedNOP(0x75D291, 0x75D298, true); // Skip precomposite skins
-		injector::MakeRangedNOP(0x75D29E, 0x75D2D6, true);
-		//injector::WriteMemory<unsigned char>(0x75D2B6, CarSkinCount, true); // 4 -> 20
-		injector::MakeJMP(0x75D29E, VehicleRenderConn_Load_CarSkinCountCodeCave, true);
+		VehicleRenderConn_SkinSlots_Init(); // Slots 1 to CarSkinCount
 
 		/*
 		// RideInfo::SetCompositeNameHash
@@ -680,10 +786,35 @@ int Init()
 		injector::MakeCALL(0x7A27CB, RideInfo_SetCompositeNameHash, true); // GarageCarLoader::LoadRideInfo
 	}
 
+	// Replacement texture table fixups (182 -> 240): every eModel::AttachReplacementTextureTable takes a slot, the game crashes once they run out.
+	// 6 tables per car fit 20 cars in vanilla, but the license plate table is a 7th one. The limit adjusters expand it their own way.
+	if (!LimitAdjusterCompatibility)
+	{
+		static DWORD ReplacementTextureTableFixups[240 * 2]; // eReplacementTextureTable*, short NumEntries, short RefCount
+		memcpy(ReplacementTextureTableFixups, (void*)0x914B60, 182 * 8); // whatever got in before us
+		DWORD FixupsStart = (DWORD)ReplacementTextureTableFixups;
+		DWORD FixupsEnd = FixupsStart + sizeof(ReplacementTextureTableFixups);
+
+		injector::WriteMemory<DWORD>(0x4FB606 + 1, FixupsStart, true); // AddReplacementTextureTableFixup
+		injector::WriteMemory<DWORD>(0x4FB624 + 1, FixupsEnd, true);
+		injector::WriteMemory<DWORD>(0x4FB654 + 1, FixupsStart, true); // RemoveReplacementTextureTableFixup
+		injector::WriteMemory<DWORD>(0x4FB667 + 1, FixupsEnd, true);
+		injector::WriteMemory<DWORD>(0x4FB697 + 1, FixupsStart, true); // eFixupReplacementTexturesAfterUnloading
+		injector::WriteMemory<DWORD>(0x4FB6D3 + 1, FixupsEnd, true);
+		injector::WriteMemory<DWORD>(0x5013E5 + 1, FixupsStart, true); // eFixupReplacementTextureTables
+		injector::WriteMemory<DWORD>(0x50145C + 2, FixupsEnd, true);
+	}
+
 	if (DisableCameraAutoCenter)
 	{
 		injector::MakeJMP(0x476FFA, SelectCarCameraMover_SetZoomSpeed_DisableAutoCenterCodeCave, true); // Disable rotation before user's input
 	}
+
+	// Position markers from CARS\<CAR>\MARKERS.ini
+	if (!DisableExtraPositionMarkers) ExtraPositionMarkers_Init();
+	CarEffectPositions_Init(); // Effect position markers
+	CollisionGeometry_Init(); // Vehicles with no collision bounds
+	if (TraceTrafficPaint) TrafficPaintTrace_Init();
 
 	// Assign unused marker data
 	injector::WriteMemory<DWORD>(0x906074, 0x11132EDC, true); // MARKER_NAME_PAINT

@@ -1250,8 +1250,6 @@ void __fastcall CustomizePerformance_RefreshHeader(CustomizePerformance* _Custom
             FEngSetInvisible(BrandIconObj);
         }
 
-        FEObject* CostGroup = FEngFindObject(_CustomizePerformance->PackageFilename, 0x8D1559A4);
-        FEngSetInvisible(CostGroup);
     }
     else
     {
@@ -1352,6 +1350,10 @@ void __fastcall CustomizePerformance_RefreshHeader(CustomizePerformance* _Custom
 
     CustomizationScreen_RefreshHeader(_CustomizePerformance);
     FEngSetLanguageHash_obj(_CustomizePerformance->pOptionName, PackageLevelHash);
+
+    // An empty list: 0/0, no cost, heat or package name
+    DWORD EmptyListObjects[] = { EMPTY_LIST_PRICE_GROUP, EMPTY_LIST_HEAT_GROUP, _CustomizePerformance->pOptionName ? ((FEObject*)_CustomizePerformance->pOptionName)->NameHash : 0 };
+    CustomizationScreen_RefreshEmptyList(_CustomizePerformance, EmptyListObjects, EmptyListObjects[2] ? 3 : 2);
 }
 
 void __fastcall CustomizePerformance_Setup(CustomizePerformance* _CustomizePerformance, void* EDX_Unused)
@@ -1374,6 +1376,8 @@ void __fastcall CustomizePerformance_Setup(CustomizePerformance* _CustomizePerfo
     int unk_0a; // [esp+60h] [ebp-78h]
     int v46; // [esp+64h] [ebp-74h]
     bTList<SelectablePart> PartList; // [esp+68h] [ebp-70h] BYREF
+
+    CustomizationScreen_ResetEmptyList();
 
     DWORD TheAttrib[5]; // [esp+88h] [ebp-50h] BYREF
     DWORD TheSelectablePartBuf[sizeof(SelectablePart) / sizeof(DWORD)]; // [esp+9Ch] [ebp-3Ch] BYREF, raw storage: the game vtable is written below, no C++ ctor/dtor

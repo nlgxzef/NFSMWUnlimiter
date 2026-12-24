@@ -20,6 +20,7 @@ struct IVehiclePartDamageBehaviour;
 struct WCollider;
 struct eLightMaterial;
 struct eDynamicLightContext;
+struct CarRenderInfoExtra;
 
 #pragma pack(push, 1)
 
@@ -80,9 +81,9 @@ struct CarRenderInfo
 	bVector3 AABBMin;                                               // 0x0090
 	bVector3 AABBMax;                                               // 0x00A0
 	float ModelOffset[3];                                           // 0x00B0 bVector3 x,y,z
-	float NeonDirection;                                            // 0x00BC ModelOffset.w padding, used by the mod (CRI_Loc_NeonDirection)
+	char _pad00BC[4];                                               // 0x00BC ModelOffset.w padding
 	float PivotPosition[3];                                         // 0x00C0 bVector3 x,y,z
-	float NeonBrightness;                                           // 0x00CC PivotPosition.w padding, used by the mod (CRI_Loc_NeonBrightness)
+	char _pad00CC[4];                                               // 0x00CC PivotPosition.w padding
 	TextureInfo* ShadowTexture;                                     // 0x00D0
 	TextureInfo* ShadowRampTexture;                                 // 0x00D4
 	eLightMaterial* LightMaterial_CarSkin;                          // 0x00D8
@@ -147,7 +148,9 @@ struct CarRenderInfo
 	unsigned int mDamageInfoCache;                                  // 0x17C8 DamageZone::Info
 	bool mWheelWobbleEnabled[4];                                    // 0x17CC
 	bool mMirrorLeftWheels;                                         // 0x17D0
-	char _pad17D1[0xF];                                             // 0x17D1
+	char _pad17D1[3];                                               // 0x17D1
+	CarRenderInfoExtra* Extra;                                      // 0x17D4
+	char _pad17D8[8];                                               // 0x17D8
 };
 
 #pragma pack(pop)
@@ -167,9 +170,7 @@ static_assert(offsetof(CarRenderInfo, pCarTypeInfo) == 0x88, "CarRenderInfo::pCa
 static_assert(offsetof(CarRenderInfo, AABBMin) == 0x90, "CarRenderInfo::AABBMin");
 static_assert(offsetof(CarRenderInfo, AABBMax) == 0xA0, "CarRenderInfo::AABBMax");
 static_assert(offsetof(CarRenderInfo, ModelOffset) == 0xB0, "CarRenderInfo::ModelOffset");
-static_assert(offsetof(CarRenderInfo, NeonDirection) == 0xBC, "CarRenderInfo::NeonDirection");
 static_assert(offsetof(CarRenderInfo, PivotPosition) == 0xC0, "CarRenderInfo::PivotPosition");
-static_assert(offsetof(CarRenderInfo, NeonBrightness) == 0xCC, "CarRenderInfo::NeonBrightness");
 static_assert(offsetof(CarRenderInfo, ShadowTexture) == 0xD0, "CarRenderInfo::ShadowTexture");
 static_assert(offsetof(CarRenderInfo, CarbonHood) == 0xF8, "CarRenderInfo::CarbonHood");
 static_assert(offsetof(CarRenderInfo, LightFlareList) == 0x104, "CarRenderInfo::LightFlareList");
@@ -205,4 +206,5 @@ static_assert(offsetof(CarRenderInfo, mAttributes.mLayoutPtr) == 0x17B4, "CarRen
 static_assert(offsetof(CarRenderInfo, mFlashing) == 0x17C0, "CarRenderInfo::mFlashing");
 static_assert(offsetof(CarRenderInfo, mDamageInfoCache) == 0x17C8, "CarRenderInfo::mDamageInfoCache");
 static_assert(offsetof(CarRenderInfo, mMirrorLeftWheels) == 0x17D0, "CarRenderInfo::mMirrorLeftWheels");
+static_assert(offsetof(CarRenderInfo, Extra) == 0x17D4, "CarRenderInfo::Extra");
 static_assert(sizeof(CarRenderInfo) == 0x17E0, "CarRenderInfo size");

@@ -8,9 +8,49 @@
 #include "GlobalVariables.h"
 #include "Game.h"
 
+#define LIGHT_TEXTURE_CACHE_SIZE 24
+#define LIGHT_TEXTURE_CHECK_FRAMES 60
+DWORD CarRenderInfo_PickLightTexture(CarRenderInfo* car_render_info, DWORD* state_hashes, int state, bool headlights, DWORD off_hash = 0); // CarRenderInfoExtra.h
+
+// Damage zone textures (per car, [CarRenderInfo] DamageZoneTextures): meshes baked into parts with these texture names show DAMAGE0 once their zone
+// is damaged, the same zones that turn on the DAMAGE0_* parts (CarRenderInfo::SetPlayerDamage), and DEFAULTALPHA (not drawn) until then.
+// They take entries 65-70 (the game's unused window decal entries, after the attachments); attachments drop their normal maps on these cars to make room.
+#define DAMAGE_ZONE_REPLACEMENT_ENTRY 65 // 65-70
+#define DAMAGE_ZONE_NUM 6
+
+const char* DamageZoneTextureNames[DAMAGE_ZONE_NUM] = { "DAMAGE0_FRONT", "DAMAGE0_FRONTLEFT", "DAMAGE0_FRONTRIGHT", "DAMAGE0_REAR", "DAMAGE0_REARLEFT", "DAMAGE0_REARRIGHT" };
+const int DamageZoneShifts[DAMAGE_ZONE_NUM] = { 0, 12, 15, 3, 18, 21 }; // 3 bits each in DamageZone::Info
+
+bool CarRenderInfo_HasDamageZoneTextures(CarRenderInfo* carRenderInfo)
+{
+	return carRenderInfo && carRenderInfo->pRideInfo && CarConfigs[carRenderInfo->pRideInfo->Type].CarRenderInfo.DamageZoneTextures;
+}
+
+// Both tables (the carbon one is only copied from the main one when the car is built)
+void CarRenderInfo_UpdateDamageZoneTextures(CarRenderInfo* carRenderInfo, unsigned int DamageZoneInfo)
+{
+	if (!CarRenderInfo_HasDamageZoneTextures(carRenderInfo)) return;
+
+	for (int i = 0; i < DAMAGE_ZONE_NUM; i++)
+	{
+		DWORD Texture = ((DamageZoneInfo >> DamageZoneShifts[i]) & 7) ? CT_bStringHash("DAMAGE0") : CT_bStringHash("DEFAULTALPHA");
+		ReplacementTextureEntry* Entries[2] = { &carRenderInfo->MasterReplacementTextureTable[DAMAGE_ZONE_REPLACEMENT_ENTRY + i], &carRenderInfo->CarbonReplacementTextureTable[DAMAGE_ZONE_REPLACEMENT_ENTRY + i] };
+
+		for (int t = 0; t < 2; t++)
+		{
+			if (Entries[t]->hNewNameHash == Texture) continue;
+			Entries[t]->hOldNameHash = bStringHash((char*)DamageZoneTextureNames[i]);
+			Entries[t]->hNewNameHash = Texture;
+			Entries[t]->pTextureInfo = (DWORD*)-1;
+		}
+	}
+}
+
 //char TextureName[255];
 //char* NormalMapSuffix = (char*)"_N";
 //int InteriorTextureHash, InteriorNormalTextureHash;
+
+bool CarRenderInfo_IsLightOut(CarRenderInfo* car_render_info, DWORD light_id); // CarRenderInfoExtra.h
 
 int CarRenderInfo_GetLightState(CarRenderInfo* carRenderInfo, int LightID)
 {
@@ -28,6 +68,7 @@ int CarRenderInfo_GetLightState(CarRenderInfo* carRenderInfo, int LightID)
 
 	if (OnLights & LightID) result = 1; // ON
 	if (BrokenLights & LightID) result = DamageLights ? 2 : 0; // DAMAGE0 or OFF
+	if (CarRenderInfo_IsLightOut(carRenderInfo, LightID)) result = 0; // totaled, but not hit there
 
 	return result;
 }
@@ -60,10 +101,11 @@ void __fastcall CarRenderInfo_UpdateLightStateTextures(CarRenderInfo* carRenderI
 		if (RightHLState == 0) RightHLState = 1;
 	}
 
-	DWORD ReplaceHLLeft = UsedTextureInfos->ReplaceHeadlightHash[LeftHLState];
-	DWORD ReplaceHLRight = UsedTextureInfos->ReplaceHeadlightHash[RightHLState];
-	DWORD ReplaceHLGlassLeft = UsedTextureInfos->ReplaceHeadlightGlassHash[LeftHLState];
-	DWORD ReplaceHLGlassRight = UsedTextureInfos->ReplaceHeadlightGlassHash[RightHLState];
+	// Each state falls back to a loaded texture (CarRenderInfo_PickLightTexture), so a missing one doesn't make the part invisible
+	DWORD ReplaceHLLeft = CarRenderInfo_PickLightTexture(carRenderInfo, UsedTextureInfos->ReplaceHeadlightHash, LeftHLState, true);
+	DWORD ReplaceHLRight = CarRenderInfo_PickLightTexture(carRenderInfo, UsedTextureInfos->ReplaceHeadlightHash, RightHLState, true);
+	DWORD ReplaceHLGlassLeft = CarRenderInfo_PickLightTexture(carRenderInfo, UsedTextureInfos->ReplaceHeadlightGlassHash, LeftHLState, true);
+	DWORD ReplaceHLGlassRight = CarRenderInfo_PickLightTexture(carRenderInfo, UsedTextureInfos->ReplaceHeadlightGlassHash, RightHLState, true);
 
 	// Normal table
 	ReplacementTextureTable_UpdateEntry(BodyReplacementTextureTable, 27, ReplaceHLLeft, 73); // Left
@@ -91,12 +133,14 @@ void __fastcall CarRenderInfo_UpdateLightStateTextures(CarRenderInfo* carRenderI
 	int RightBLState = *(int*)_ForceBrakelightsOn ? 1 : CarRenderInfo_GetLightState(carRenderInfo, 16);
 	int CentreBLState = CarRenderInfo_GetLightState(carRenderInfo, 32);
 
-	DWORD ReplaceBLLeft = UsedTextureInfos->ReplaceBrakelightHash[LeftBLState];
-	DWORD ReplaceBLRight = UsedTextureInfos->ReplaceBrakelightHash[RightBLState];
-	DWORD ReplaceBLCentre = UsedTextureInfos->ReplaceBrakelightHash[CentreBLState];
-	DWORD ReplaceBLGlassLeft = UsedTextureInfos->ReplaceBrakelightGlassHash[LeftBLState];
-	DWORD ReplaceBLGlassRight = UsedTextureInfos->ReplaceBrakelightGlassHash[RightBLState];
-	DWORD ReplaceBLGlassCentre = UsedTextureInfos->ReplaceBrakelightGlassHash[CentreBLState];
+	// With BrakelightOnfInGame the off texture is _ONF; _OFF (from _ON, which is always there) stays as its fallback
+	DWORD BLOffHash = bStringHash2((char*)"_OFF", bStringUnhash(UsedTextureInfos->ReplaceBrakelightHash[1], "_ON"));
+	DWORD ReplaceBLLeft = CarRenderInfo_PickLightTexture(carRenderInfo, UsedTextureInfos->ReplaceBrakelightHash, LeftBLState, false, BLOffHash);
+	DWORD ReplaceBLRight = CarRenderInfo_PickLightTexture(carRenderInfo, UsedTextureInfos->ReplaceBrakelightHash, RightBLState, false, BLOffHash);
+	DWORD ReplaceBLCentre = CarRenderInfo_PickLightTexture(carRenderInfo, UsedTextureInfos->ReplaceBrakelightHash, CentreBLState, false, BLOffHash);
+	DWORD ReplaceBLGlassLeft = CarRenderInfo_PickLightTexture(carRenderInfo, UsedTextureInfos->ReplaceBrakelightGlassHash, LeftBLState, false);
+	DWORD ReplaceBLGlassRight = CarRenderInfo_PickLightTexture(carRenderInfo, UsedTextureInfos->ReplaceBrakelightGlassHash, RightBLState, false);
+	DWORD ReplaceBLGlassCentre = CarRenderInfo_PickLightTexture(carRenderInfo, UsedTextureInfos->ReplaceBrakelightGlassHash, CentreBLState, false);
 
 	// Centre Brakelight (had to read the texture as we have no space for it in CRI)
 	if (OwnCentre)
@@ -110,19 +154,8 @@ void __fastcall CarRenderInfo_UpdateLightStateTextures(CarRenderInfo* carRenderI
 			CentreBLTex = CarPart_GetAppliedAttributeUParam(Part, CT_bStringHash("TEXTURE_NAME_CENTRE"), CentreBLTex); // TEXTURE_NAME
 		}
 
-		switch (CentreBLState)
-		{
-		case 0: // Off
-		default:
-			ReplaceBLCentre = bStringHash2((char*)"_OFF", CentreBLTex);
-			break;
-		case 1: // On
-			ReplaceBLCentre = bStringHash2((char*)"_ON", CentreBLTex);
-			break;
-		case 2: // Damaged
-			ReplaceBLCentre = bStringHash2((char*)"_DAMAGE0", CentreBLTex);
-			break;
-		}
+		DWORD CentreBLHashes[3] = { bStringHash2((char*)"_OFF", CentreBLTex), bStringHash2((char*)"_ON", CentreBLTex), bStringHash2((char*)"_DAMAGE0", CentreBLTex) };
+		ReplaceBLCentre = CarRenderInfo_PickLightTexture(carRenderInfo, CentreBLHashes, CentreBLState, false);
 	}
 
 	// Normal table
@@ -158,7 +191,7 @@ void __fastcall CarRenderInfo_UpdateLightStateTextures(CarRenderInfo* carRenderI
 	{
 		int RevLState = *(int*)_ForceReverselightsOn ? 1 : CarRenderInfo_GetLightState(carRenderInfo, 192);
 
-		DWORD ReplaceRevL = UsedTextureInfos->ReplaceReverselightHash[RevLState];
+		DWORD ReplaceRevL = CarRenderInfo_PickLightTexture(carRenderInfo, UsedTextureInfos->ReplaceReverselightHash, RevLState, false);
 
 		// Normal table
 		ReplacementTextureTable_WriteEntry(BodyReplacementTextureTable, 47, CT_bStringHash("REVERSE_LEFT"), ReplaceRevL, 73); // Left Reverse
@@ -201,16 +234,26 @@ void __fastcall CarRenderInfo_UpdateCarReplacementTextures(CarRenderInfo* carRen
 				}
 			}
 
-			// LICENSEPLATE
-			Part = (CarPart*)RideInfo_GetPart(rideInfo, CARSLOTID_LICENSE_PLATE);
-
-			if (Part)
+			// LICENSEPLATE: on cars with [CarRenderInfo] CalculatePlateMarkersFromMesh, the plates baked in the body are hidden and the plate model
+			// is drawn on them instead (CarLicensePlates_Update) with its own texture table (CarRenderInfoExtra::UpdateLicensePlate). Other cars keep them,
+			// with the license plate part's texture.
+			if (CarConfigs[rideInfo->Type].CarRenderInfo.CalculatePlateMarkersFromMesh && !DisableCalculatePlateMarkersFromMesh)
 			{
-				TextureHash = CarPart_GetTextureNameHash(Part);
-				if (TextureHash)
+				ReplacementTextureTable_WriteEntry(BodyReplacementTextureTable, 51, 0x4C95C6F8, CT_bStringHash("DEFAULTALPHA"), 73); // LICENSEPLATE
+				ReplacementTextureTable_WriteEntry(BodyReplacementTextureTable, 52, bStringHash2((char*)"_N", 0x4C95C6F8), CT_bStringHash("DEFAULTALPHA"), 73); // LICENSEPLATE_N
+			}
+			else
+			{
+				Part = (CarPart*)RideInfo_GetPart(rideInfo, CARSLOTID_LICENSE_PLATE);
+
+				if (Part)
 				{
-					ReplacementTextureTable_WriteEntry(BodyReplacementTextureTable, 51, 0x4C95C6F8, TextureHash, 73); // LICENSEPLATE
-					ReplacementTextureTable_WriteEntry(BodyReplacementTextureTable, 52, bStringHash2((char*)"_N", 0x4C95C6F8), bStringHash2((char*)"_N", TextureHash), 73); // LICENSEPLATE_N
+					TextureHash = CarPart_GetTextureNameHash(Part);
+					if (TextureHash)
+					{
+						ReplacementTextureTable_WriteEntry(BodyReplacementTextureTable, 51, 0x4C95C6F8, TextureHash, 73); // LICENSEPLATE
+						ReplacementTextureTable_WriteEntry(BodyReplacementTextureTable, 52, bStringHash2((char*)"_N", 0x4C95C6F8), bStringHash2((char*)"_N", TextureHash), 73); // LICENSEPLATE_N
+					}
 				}
 			}
 
@@ -228,8 +271,10 @@ void __fastcall CarRenderInfo_UpdateCarReplacementTextures(CarRenderInfo* carRen
 			}
 
 			// Attachments
+			// Without damage zone textures: 55-64 ATTACHMENT0-4 with their normal maps, 65-69 ATTACHMENT5-9
+			// With them: 55-64 ATTACHMENT0-9 without normal maps (65-70 are the damage zones)
 
-			int CurrTexReplSlot = 55;
+			bool AttachmentNormalMaps = !CarRenderInfo_HasDamageZoneTextures(carRenderInfo);
 
 			for (int i = 0; i < 10; i++)
 			{
@@ -242,8 +287,9 @@ void __fastcall CarRenderInfo_UpdateCarReplacementTextures(CarRenderInfo* carRen
 
 					if (srcTextureHash && TextureHash)
 					{
-						ReplacementTextureTable_WriteEntry(BodyReplacementTextureTable, CurrTexReplSlot++, srcTextureHash, TextureHash, 73); // Add replacement texture
-						if (i < 5) ReplacementTextureTable_WriteEntry(BodyReplacementTextureTable, CurrTexReplSlot++, bStringHash2((char*)"_N", srcTextureHash), bStringHash2((char*)"_N", TextureHash), 73); // Normal map (ATTACHMENT0-4 only)
+						int Entry = !AttachmentNormalMaps ? 55 + i : (i < 5 ? 55 + i * 2 : 65 + (i - 5));
+						ReplacementTextureTable_WriteEntry(BodyReplacementTextureTable, Entry, srcTextureHash, TextureHash, 73); // Add replacement texture
+						if (AttachmentNormalMaps && i < 5) ReplacementTextureTable_WriteEntry(BodyReplacementTextureTable, Entry + 1, bStringHash2((char*)"_N", srcTextureHash), bStringHash2((char*)"_N", TextureHash), 73); // Normal map (ATTACHMENT0-4 only)
 					}
 				}
 			}
@@ -260,7 +306,7 @@ void __fastcall CarRenderInfo_UpdateCarReplacementTextures(CarRenderInfo* carRen
 	ReplacementTextureTable_UpdateEntry(BodyReplacementTextureTableCarbon, 1, UsedTextureInfos->ReplaceGlobalSkinHash, 73); // Skin1b
 	ReplacementTextureTable_UpdateEntry(BodyReplacementTextureTableCarbon, 2, UsedTextureInfos->ReplaceGlobalSkinHash, 73); // Global_Skin1
 	ReplacementTextureTable_UpdateEntry(BodyReplacementTextureTableCarbon, 3, Carbonfibre, 73); // Carskin_Carbonfibre
-	ReplacementTextureTable_UpdateEntry(BodyReplacementTextureTableCarbon, 4, Carbonfibre, 73); // U2 Carskin 0x3C84D757
+	ReplacementTextureTable_UpdateEntry(BodyReplacementTextureTableCarbon, 4, Carbonfibre, 73); // CARSKIN_GLOBALCARBONFIBRE
 }
 
 void GetUsedCarTextureInfo(UsedCarTextureInfo* info, RideInfo* rideInfo, int front_end_only)
@@ -442,6 +488,7 @@ void GetUsedCarTextureInfo(UsedCarTextureInfo* info, RideInfo* rideInfo, int fro
 	NumUsedCarTextures += UsedCarTextureAddToTable(info->TexturesToLoadPerm, NumUsedCarTextures, MaxPermTex, info->ReplaceBrakelightHash[0]);
 	NumUsedCarTextures += UsedCarTextureAddToTable(info->TexturesToLoadPerm, NumUsedCarTextures, MaxPermTex, info->ReplaceBrakelightHash[1]);
 	NumUsedCarTextures += UsedCarTextureAddToTable(info->TexturesToLoadPerm, NumUsedCarTextures, MaxPermTex, info->ReplaceBrakelightHash[2]);
+	if (Onf) NumUsedCarTextures += UsedCarTextureAddToTable(info->TexturesToLoadPerm, NumUsedCarTextures, MaxPermTex, bStringHash2((char*)"_OFF", BLTex)); // _ONF's fallback
 	NumUsedCarTextures += UsedCarTextureAddToTable(info->TexturesToLoadPerm, NumUsedCarTextures, MaxPermTex, info->ReplaceBrakelightGlassHash[0]);
 	NumUsedCarTextures += UsedCarTextureAddToTable(info->TexturesToLoadPerm, NumUsedCarTextures, MaxPermTex, info->ReplaceBrakelightGlassHash[1]);
 	NumUsedCarTextures += UsedCarTextureAddToTable(info->TexturesToLoadPerm, NumUsedCarTextures, MaxPermTex, info->ReplaceBrakelightGlassHash[2]);
@@ -1026,37 +1073,28 @@ Color __fastcall CarRenderInfo_GetColor(CarRenderInfo* carRenderInfo, void* EDX_
 
 // Neon Stuff
 
-// CarRenderInfo::NeonDirection (0xBC) and CarRenderInfo::NeonBrightness (0xCC) live in bVector3 padding
+#include "CarRenderInfoExtra.h"
 
-float NeonBrightnessBackup = 0;
-float NeonDirectionBackup = 0;
-float NeonBrightnessMax = 1.0f;
-float NeonBrightnessMin = 0.01f;
-
-float CarDistMax = 2.0f;
-float CarDistMult = 0.5f;
-float CarDistBright = 0.0f;
-float CarShadBright = 110.0f;
-float FrontShadowSize = 1.2f;
-float RearShadowSize = 1.2f;
-float LeftShadowSize = 1.05f;
-float RightShadowSize = 1.05f;
-
+// CarRenderInfo::DrawAmbientShadow constants. The game's own operands point at these, so the shadow pass stays vanilla
+// and only the neon pass (CarRenderInfo_DrawAmbientShadow_Hook) changes them for its own call.
+float FrontShadowSize = 1.05f; // AABBMax.x
+float RearShadowSize = 1.05f; // AABBMin.x
+float LeftShadowSize = 1.05f; // AABBMax.y
+float RightShadowSize = 1.05f; // AABBMin.y
 float ShadowSunMultiplier = 0.5f;
+float ShadowGroundLift = 0.02f;
 
-void AddRenderInfo(CarRenderInfo* carRenderInfo)
-{
-	if (*(int*)_TheGameFlowManager == 3 && NeonBrightnessBackup)
-	{
-		carRenderInfo->NeonBrightness = NeonBrightnessBackup; // NeonBrightness
-		carRenderInfo->NeonDirection = NeonDirectionBackup; // NeonDirection
-	}
-	else
-	{
-		carRenderInfo->NeonBrightness = (bRandom(101) % 100 + 30) / 100.0f; // NeonBrightness
-		carRenderInfo->NeonDirection = 1.0f; // NeonDirection
-	}
-}
+// Neon on the road: underglow values
+float NeonRoadSizeGame = 1.05f; // ShadowWidthGame, ShadowLengthGame
+float NeonRoadWidthFE = 1.14f; // ShadowWidthFE
+float NeonRoadLengthFE = 1.2f; // ShadowLengthFE
+float NeonRoadGrowWithHeight = 0.75f; // ShadowGrowWithHeight
+float NeonRoadFadeStart = 0.0f; // ShadowFadeStart
+float NeonRoadFadeEnd = 3.0f; // ShadowFadeEnd
+float NeonRoadGroundLift = 0.04f; // ShadowGridLift
+
+bool NeonRoadPass = false;
+DWORD NeonRoadColour = 0;
 
 DWORD GetNeonTextureHash(RideInfo* rideInfo)
 {
@@ -1085,150 +1123,131 @@ DWORD GetShadowCutTextureHash(RideInfo* rideInfo)
 	return 0;
 }
 
-void SetShadowSize(RideInfo* rideInfo, bool IsNeon)
+// The neon part's colour with its pulse (RED, GREEN, BLUE, ALPHA towards RED2, GREEN2, BLUE2, ALPHA2) applied:
+// R | G << 8 | B << 16 | A << 24. 0 without a custom neon part. advance_pulse moves the pulse on by this frame's time.
+DWORD CarRenderInfo_GetNeonColour(CarRenderInfo* carRenderInfo, bool advance_pulse)
 {
-	//DWORD* BodyKitCarPart = RideInfo_GetPart(_RideInfo, CARSLOTID_BODY); // BODY_KIT
-	
-	if (IsNeon)
-	{
-		ShadowSunMultiplier = 0.0f;
-		FrontShadowSize = 1.2f;
-		RearShadowSize = 1.2f;
-		LeftShadowSize = 1.2f;
-		RightShadowSize = 1.2f;
-	}
-	else
-	{
-		ShadowSunMultiplier = 0.5f;
-		FrontShadowSize = 1.05f;
-		RearShadowSize = 1.05f;
-		LeftShadowSize = 1.05f;
-		RightShadowSize = 1.05f;
-	}
-}
-
-int __stdcall SetNeonColor(CarRenderInfo* carRenderInfo, int OriginalColor)
-{
-	TextureInfo* NeonTextureInfo = (TextureInfo*)GetTextureInfo(GetNeonTextureHash(carRenderInfo->pRideInfo), 0, 0);
-	if (NeonTextureInfo != carRenderInfo->ShadowTexture)
-	{
-		return OriginalColor;
-	}
-
 	CarPart* NeonPart = (CarPart*)RideInfo_GetPart(carRenderInfo->pRideInfo, CARSLOTID_BRAKELIGHT);
+	if (!NeonPart || CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("STOCK"), 0)) return 0;
 
-	int r = 0, g = 0, b = 0, a = 0, r2 = 0, g2 = 0, b2 = 0, a2 = 0, rDif = 0, gDif = 0, bDif = 0, aDif = 0;
+	int r = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("RED"), 0) % 256;
+	int g = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("GREEN"), 0) % 256;
+	int b = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("BLUE"), 0) % 256;
+	int a = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("ALPHA"), 0) % 256;
+	int rDif = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("RED2"), r) % 256 - r;
+	int gDif = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("GREEN2"), g) % 256 - g;
+	int bDif = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("BLUE2"), b) % 256 - b;
+	int aDif = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("ALPHA2"), a) % 256 - a;
+
 	float br = 1.0f;
-	if (NeonPart)
+	CarRenderInfoExtra* extra = CarRenderInfo_GetExtra(carRenderInfo);
+	if (extra && (rDif || gDif || bDif || aDif)) // Do pulse
 	{
-		if (!CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("STOCK"), 0)) // If not stock
+		if (advance_pulse && !IsPaused())
 		{
-			r = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("RED"), 0) % 256;
-			g = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("GREEN"), 0) % 256;
-			b = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("BLUE"), 0) % 256;
-			a = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("ALPHA"), 0) % 256;
-			r2 = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("RED2"), r) % 256;
-			g2 = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("GREEN2"), g) % 256;
-			b2 = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("BLUE2"), b) % 256;
-			a2 = CarPart_GetAppliedAttributeIParam(NeonPart, CT_bStringHash("ALPHA2"), a) % 256;
+			extra->NeonBrightness += extra->NeonDirection * 1.7f * (*(float*)_RealTimeElapsedFrame);
 
-			// Multiply alphas for shadow
-			a *= 4;
-			if (a > 255) a = 255;
-			a2 *= 4;
-			if (a2 > 255) a2 = 255;
-
-			rDif = r2 - r;
-			gDif = g2 - g;
-			bDif = b2 - b;
-			aDif = a2 - a;
-
-			if ((rDif != 0) || (gDif != 0) || (bDif != 0) || (aDif != 0)) // Do pulse
+			if (extra->NeonBrightness > NeonBrightnessMax)
 			{
-				if (!IsPaused())
-				{
-					carRenderInfo->NeonBrightness += carRenderInfo->NeonDirection * 1.7f * (*(float*)_RealTimeElapsedFrame);
-
-					if (carRenderInfo->NeonBrightness > NeonBrightnessMax)
-					{
-						carRenderInfo->NeonBrightness = NeonBrightnessMax;
-						carRenderInfo->NeonDirection = -1.0f;
-					}
-
-					if (carRenderInfo->NeonBrightness < NeonBrightnessMin)
-					{
-						carRenderInfo->NeonBrightness = NeonBrightnessMin;
-						carRenderInfo->NeonDirection = 1.0f;
-					}
-
-					NeonBrightnessBackup = carRenderInfo->NeonBrightness;
-					NeonDirectionBackup = carRenderInfo->NeonDirection;
-				}
-
-				br = carRenderInfo->NeonBrightness;
+				extra->NeonBrightness = NeonBrightnessMax;
+				extra->NeonDirection = -1.0f;
 			}
+
+			if (extra->NeonBrightness < NeonBrightnessMin)
+			{
+				extra->NeonBrightness = NeonBrightnessMin;
+				extra->NeonDirection = 1.0f;
+			}
+
+			NeonBrightnessBackup = extra->NeonBrightness;
+			NeonDirectionBackup = extra->NeonDirection;
 		}
+
+		br = extra->NeonBrightness;
 	}
 
-	int c = (r + (int)(rDif * br))
-		+ (g + (int)(gDif * br) << 8)
-		+ (b + (int)(bDif * br) << 16)
-		+ (a + (int)(aDif * br) << 24);
-
-	int res = /*OriginalColor |*/ c;
-
-	//SetMaterialColor(r * br, g * br, b * br, a);
-
-	return res;
+	return (r + (int)(rDif * br))
+		+ ((g + (int)(gDif * br)) << 8)
+		+ ((b + (int)(bDif * br)) << 16)
+		+ ((a + (int)(aDif * br)) << 24);
 }
 
-DWORD _NeonColorBackup;
-
+// 0x744491: the shadow colour, or the neon colour during the neon pass
 void __declspec(naked) CarRenderInfo_DrawAmbientShadow_ShadowColorCodeCave()
 {
 	_asm
 	{
-		shl eax, 0x18
-
-		pushad
-		push eax // original color
-		push ebx // render info
-		call SetNeonColor
-		mov _NeonColorBackup, eax
-		popad
-
-		mov eax, _NeonColorBackup
 		mov ecx, dword ptr ds: [ebx]CarRenderInfo.ShadowTexture
+		shl eax, 0x18
+		or eax, 0x808080
+		cmp NeonRoadPass, 0
+		je ShadowColour
+		mov eax, NeonRoadColour
+
+	ShadowColour:
 		test ecx, ecx
 		push 0x7444A1
 		retn
 	}
 }
 
+#define _car_elevation 0x9B099C // set by CarRenderInfo::DrawAmbientShadow in game: the car's height above the road
+
 static injector::hook_back<double(__fastcall*)(CarRenderInfo*, void*, int, float*, float, float*, float*, float*)> hb_CarRenderInfo_DrawAmbientShadow;
 
+// The game's shadow, then the neon on the road: the same function again with the neon texture, colour and underglow values
 double __fastcall CarRenderInfo_DrawAmbientShadow_Hook(CarRenderInfo* carRenderInfo, void* EDX_Unused, int eView, float* bV3, float flt, float* bM41, float* bM42, float* bM43)
 {
 	double ret = hb_CarRenderInfo_DrawAmbientShadow.fun(carRenderInfo, EDX_Unused, eView, bV3, flt, bM41, bM42, bM43);
 
-	DWORD NeonTextureHash = GetNeonTextureHash(carRenderInfo->pRideInfo); // CarRenderInfo->pRideInfo);
-	if (NeonTextureHash)
-	{
-		SetShadowSize(carRenderInfo->pRideInfo, 1);
-		TextureInfo* NeonTextureInfo = (TextureInfo*)GetTextureInfo(NeonTextureHash, 0, 0);
-		TextureInfo* ShadowTextureInfo = carRenderInfo->ShadowTexture; // CarRenderInfo->mpShadowTexture
-		carRenderInfo->ShadowTexture = NeonTextureInfo;
-		CarRenderInfo_DrawAmbientShadow_Game(carRenderInfo, eView, bV3, flt, bM41, bM42, bM43);
-		carRenderInfo->ShadowTexture = ShadowTextureInfo;
-		SetShadowSize(carRenderInfo->pRideInfo, 0);
-	}
+	DWORD NeonTextureHash = GetNeonTextureHash(carRenderInfo->pRideInfo);
+	if (!NeonTextureHash) return ret;
+	TextureInfo* NeonTextureInfo = (TextureInfo*)GetTextureInfo(NeonTextureHash, 0, 0);
+	if (!NeonTextureInfo) return ret;
+
+	// Fades out with the height above the road (the shadow pass above has just measured it) and as the car tilts
+	bool InFE = *(int*)_TheGameFlowManager == 3;
+	float Height = InFE ? 0.0f : *(float*)_car_elevation;
+	float Fade = (Height - NeonRoadFadeStart) / (NeonRoadFadeEnd - NeonRoadFadeStart);
+	if (Fade < 0.0f) Fade = 0.0f;
+	if (Fade > 1.0f) Fade = 1.0f;
+	float Up = ((bMatrix4*)bM41)->v2.z;
+	if (Up < 0.0f) Up = 0.0f;
+	if (Up > 1.0f) Up = 1.0f;
+	Up *= 1.0f - Fade;
+
+	DWORD Colour = CarRenderInfo_GetNeonColour(carRenderInfo, true);
+	int Alpha = (int)((Colour >> 24) * Up) * 4;
+	if (Alpha > 255) Alpha = 255;
+	if (Alpha <= 0) return ret;
+
+	float Grow = NeonRoadGrowWithHeight * Fade + 1.0f;
+	float Width = (InFE ? NeonRoadWidthFE : NeonRoadSizeGame) * Grow;
+	float Length = (InFE ? NeonRoadLengthFE : NeonRoadSizeGame) * Grow;
+
+	LeftShadowSize = RightShadowSize = Width;
+	FrontShadowSize = RearShadowSize = Length;
+	ShadowSunMultiplier = 0.0f;
+	ShadowGroundLift = NeonRoadGroundLift;
+	NeonRoadColour = (Colour & 0xFFFFFF) | (Alpha << 24);
+	NeonRoadPass = true;
+
+	TextureInfo* ShadowTextureInfo = carRenderInfo->ShadowTexture;
+	carRenderInfo->ShadowTexture = NeonTextureInfo;
+	hb_CarRenderInfo_DrawAmbientShadow.fun(carRenderInfo, EDX_Unused, eView, bV3, flt, bM41, bM42, bM43);
+	carRenderInfo->ShadowTexture = ShadowTextureInfo;
+
+	// Back to vanilla
+	NeonRoadPass = false;
+	LeftShadowSize = RightShadowSize = FrontShadowSize = RearShadowSize = 1.05f;
+	ShadowSunMultiplier = 0.5f;
+	ShadowGroundLift = 0.02f;
 
 	return ret;
 }
 
 DWORD __stdcall GetShadowStyle(CarRenderInfo* carRenderInfo)
 {
-	AddRenderInfo(carRenderInfo);
 	DWORD cutHash = GetShadowCutTextureHash(carRenderInfo->pRideInfo);
 	return cutHash ? cutHash : CT_bStringHash("CARSHADOW");
 }
@@ -1751,7 +1770,7 @@ void __fastcall CarRenderInfo_RenderFlaresOnCar(CarRenderInfo* carRenderInfo, vo
 
 		RideInfo* rideInfo = carRenderInfo->pRideInfo; // this->pRideInfo
 		if (!rideInfo) return;
-		if (IsCop(rideInfo->Type) && (carRenderInfo->mOnLights & 0x1000) != 0)// UsageType = Cop && mOnLights = Cop Lights
+		if (IsCop(rideInfo->Type) && ((carRenderInfo->mOnLights | ForceLightFlaresOn) & 0x1000) != 0)// UsageType = Cop && mOnLights = Cop Lights
 			++view->NumCopsCherry;
 
 		// Check for US parking lights
@@ -1834,8 +1853,9 @@ void __fastcall CarRenderInfo_RenderFlaresOnCar(CarRenderInfo* carRenderInfo, vo
 			}
 
 			// evaluate on and broken lights
-			DWORD OnLights = carRenderInfo->mOnLights;
-			if (ForceSignalsOn) OnLights += 0xF00;
+			DWORD OnLights = carRenderInfo->mOnLights | ForceLightFlaresOn; // [Debug] ForceLightFlaresOn: light bits whose flares are always on
+			if (ForceSignalsOn) OnLights |= LIGHT_SIGNALS;
+			bool FlashersOn = (carRenderInfo->mOnLights & LIGHT_SIGNALS) == LIGHT_SIGNALS; // blinking after a reset, or totaled: no US parking lights
 			DWORD BrokenLights = carRenderInfo->mBrokenLights;
 
 			// LIGHT_LHEAD
@@ -1906,6 +1926,9 @@ void __fastcall CarRenderInfo_RenderFlaresOnCar(CarRenderInfo* carRenderInfo, vo
 			int flarecount = 0;
 			float copflicker = coplightflicker(time, 0);
 			float signalintensity = signalflicker(time, 0.7f);
+			// Hyper-flash: with a signal bulb broken on a side (LIGHT_LSIGNAL 0x500, LIGHT_RSIGNAL 0xA00), that side's other signals blink twice as fast, like in real life
+			float LeftSignalIntensity = (BrokenLights & 0x500) ? signalflicker(time, 0.35f) : signalintensity;
+			float RightSignalIntensity = (BrokenLights & 0xA00) ? signalflicker(time, 0.35f) : signalintensity;
 
 			float IntensityScale = 0.0f;
 			float Scale = 1.0f;
@@ -1957,19 +1980,19 @@ void __fastcall CarRenderInfo_RenderFlaresOnCar(CarRenderInfo* carRenderInfo, vo
 						break;
 
 					case 0x2E68A46F: // FRONT_LEFT_SIGNAL
-						IntensityScale = USParkingLights ? IntsLeftHeadlight : signalintensity * IntsFrontLeftSignal;
+						IntensityScale = USParkingLights && !FlashersOn ? IntsLeftHeadlight : LeftSignalIntensity * IntsFrontLeftSignal;
 						break;
 
 					case 0x6045CE90: // REAR_LEFT_SIGNAL
-						IntensityScale = signalintensity * IntsRearLeftSignal;
+						IntensityScale = LeftSignalIntensity * IntsRearLeftSignal;
 						break;
 
 					case 0x513456E2: // FRONT_RIGHT_SIGNAL
-						IntensityScale = USParkingLights ? IntsRightHeadlight : signalintensity * IntsFrontRightSignal;
+						IntensityScale = USParkingLights && !FlashersOn ? IntsRightHeadlight : RightSignalIntensity * IntsFrontRightSignal;
 						break;
 
 					case 0xBEB6C523: // REAR_RIGHT_SIGNAL
-						IntensityScale = signalintensity * IntsRearRightSignal;
+						IntensityScale = RightSignalIntensity * IntsRearRightSignal;
 						break;
 
 					case 0x1E4150B4: // COPLIGHTRED
@@ -2217,46 +2240,6 @@ void __declspec(naked) CarRenderInfo_Render_ExtraRearTireOffsetCodeCave()
 	}
 }
 
-// Rear wheel light material replacement
-// 0x74F40B
-DWORD edi_wheel_backup;
-void __declspec(naked) CarRenderInfo_Render_RearWheelLightMaterialCodeCave()
-{
-	_asm
-	{
-		mov edi_wheel_backup, edi
-		mov edi, dword ptr ds:[esp+0x10]
-		cmp edi, ebx // wheel model != 0
-		jz loc_74F45A
-		cmp ecx, ebx // light material != 0
-		jz loc_74F45A
-		mov eax, dword ptr ds:[esp+0xB0]
-		mov ecx, [edi]
-		push eax
-		push 0x22719FA9 // MAGSILVER
-		and ecx, 0xFFFFFFFC
-		call eModel_ReplaceLightMaterial_Game
-		mov ecx, dword ptr ds : [esp + 0xB0]
-		push ecx
-		mov ecx, [edi]
-		push 0xFD102A92 // MAGCHROME
-		and ecx, 0xFFFFFFFC
-		call eModel_ReplaceLightMaterial_Game
-		mov edx, dword ptr ds : [esp + 0xB0]
-		mov ecx, [edi]
-		push edx
-		push 0x12049251 // MAGGUNMETAL
-		and ecx, 0xFFFFFFFC
-		call eModel_ReplaceLightMaterial_Game
-
-
-	loc_74F45A:
-		mov edi, edi_wheel_backup
-		push 0x74F45A
-		retn
-	}
-}
-
 void CarRenderInfo_AdjustBrakeScale(CarRenderInfo* carRenderInfo, D3DXMATRIX* local_world, int WheelID)
 {
 	bool IsRearWheel = WheelID > 1;
@@ -2417,6 +2400,49 @@ void __declspec(naked) CarRenderInfo_Render_ScaleBrakesRearLeftFECodeCave()
 	}
 }
 
+// The lights the car's damage breaks
+DWORD CarRenderInfo_GetHitLights(CarRenderInfo* carRenderInfo, DWORD DamageZones)
+{
+	// Each zone's lights, in damage zone order: head/brakelights and reverses, and the signals
+	static const DWORD ZoneLights[NUM_DAMAGE_ZONES] =
+	{
+		7 | 0xC00, // Front damage: Break headlights and front signals
+		248 | 0x300, // Rear damage: Break brakelights, reverses and rear signals
+		0, 0, // Left, right
+		1 | 0x400, // Front left damage: Break left headlight and front left signal
+		2 | 0x800, // Front right damage: Break right headlight and front right signal
+		72 | 0x100, // Rear left damage: Break left brakelight, reverse and rear left signal
+		144 | 0x200, // Rear right damage: Break right brakelight, reverse and rear right signal
+		0, 0 // Top, bottom
+	};
+
+	CarRenderInfoExtra* extra = CarRenderInfo_GetExtra(carRenderInfo);
+	if (!extra) return 0;
+
+	DWORD HitLights = 0;
+	for (int i = 0; i < NUM_DAMAGE_ZONES; i++)
+	{
+		DWORD Level = (DamageZones >> (i * 3)) & 7;
+		// Above 2 is only where a totaled car was hit (DamageVehicle_DamageHitZone)
+		if (Level > 2 || (Level == 2 && extra->LightDamage[i] >= LIGHT_DAMAGE_BREAK)) HitLights |= ZoneLights[i];
+	}
+	return HitLights;
+}
+
+// 0x7564E5 CarRenderConn::Update, every frame: the damage zone textures follow the car's damage zones (also when a damage behaviour handles its damage, and on repair)
+void __fastcall CarRenderInfo_SetDamageInfo_Hook(CarRenderInfo* carRenderInfo, void* EDX_Unused, DWORD* DamageInfo)
+{
+	CarRenderInfo_SetDamageInfo_Game(carRenderInfo, DamageInfo);
+
+	CarRenderInfo_UpdateDamageZoneTextures(carRenderInfo, DamageInfo[0]);
+
+	// All lights of a totaled cop or traffic car go out (DamageVehicle::IsLightDamaged), but only the ones that were hit are damaged
+	CarRenderInfoExtra* extra = CarRenderInfo_GetExtra(carRenderInfo);
+	if (!extra) return;
+	if (!extra->Totaled) extra->BrokenLights = DamageInfo[5];
+	extra->LightsOut = NoFullDamageAfterTotaled == 2 && extra->Totaled ? DamageInfo[5] & ~(extra->BrokenLights | CarRenderInfo_GetHitLights(carRenderInfo, DamageInfo[0])) : 0;
+}
+
 int __fastcall CarRenderInfo_SetPlayerDamage_Hook(CarRenderInfo* carRenderInfo, void* EDX_Unused, DWORD* DamageInfo)
 {
 	int result = CarRenderInfo_SetPlayerDamage_Game(carRenderInfo, DamageInfo);
@@ -2431,15 +2457,7 @@ int __fastcall CarRenderInfo_SetPlayerDamage_Hook(CarRenderInfo* carRenderInfo, 
 
 	// DamageInfo points at Pkt_Car_Service+0x50 (the only caller is CarRenderConn::Update, 0x7564E5).
 	// DamageInfo[5] is the packet's broken lights (+0x64), which CarRenderConn::Update copies into mBrokenLights right after this call.
-	if (DamageLights)
-	{
-		if ((DamageInfo[0] & 7) >= 2) DamageInfo[5] |= 7; // Front damage: Break headlights
-		if (((DamageInfo[0] >> 3) & 0x7) >= 2) DamageInfo[5] |= 248; // Rear damage: Break brakelights and reverses
-		if (((DamageInfo[0] >> 12) & 0x7) >= 2) DamageInfo[5] |= 1; // Front left damage: Break left headlight
-		if (((DamageInfo[0] >> 15) & 0x7) >= 2) DamageInfo[5] |= 2; // Front right damage: Break right headlight
-		if (((DamageInfo[0] >> 18) & 0x7) >= 2) DamageInfo[5] |= 72; // Rear left damage: Break left brakelight and reverse
-		if (((DamageInfo[0] >> 21) & 0x7) >= 2) DamageInfo[5] |= 144; // Rear right damage: Break right brakelight and reverse
-	}
+	if (DamageLights) DamageInfo[5] |= CarRenderInfo_GetHitLights(carRenderInfo, DamageInfo[0]);
 
 	return result;
 }
@@ -2567,6 +2585,146 @@ eLightMaterial* CarRenderInfo_GetStockLightMaterial(unsigned int NameHash)
 	return light_material;
 }
 
+// The original CarRenderInfo::Render's rim paint, front and rear (0x74F3BE-0x74F45A)
+// - The game paints the front model twice and never the rear one.
+// - Rim models are shared between cars, and the game skips them when the car has no rim paint (LightMaterial_WheelRim is null),
+//   so an unpainted rim keeps the last car's paint. With UnpaintedRimsUseStockMaterials, the stock materials go back on instead.
+void __cdecl CarRenderInfo_Render_PaintRims(CarPartModel* front_tire_model, CarPartModel* rear_tire_model, eLightMaterial* light_material_rim)
+{
+	for (CarPartModel* tire_model : { front_tire_model, rear_tire_model })
+	{
+		eModel* model = tire_model ? CarPartModel_GetModel(tire_model) : nullptr;
+		if (!model) continue;
+
+		if (light_material_rim)
+		{
+			CarRenderInfo_ReplaceLightMaterial(model, STRINGHASH_MAGSILVER, light_material_rim);
+			CarRenderInfo_ReplaceLightMaterial(model, STRINGHASH_MAGCHROME, light_material_rim);
+			CarRenderInfo_ReplaceLightMaterial(model, STRINGHASH_MAGGUNMETAL, light_material_rim);
+		}
+		else if (UnpaintedRimsUseStockMaterials)
+		{
+			CarRenderInfo_ReplaceLightMaterial(model, STRINGHASH_MAGSILVER, CarRenderInfo_GetStockLightMaterial(STRINGHASH_MAGSILVER));
+			CarRenderInfo_ReplaceLightMaterial(model, STRINGHASH_MAGCHROME, CarRenderInfo_GetStockLightMaterial(STRINGHASH_MAGCHROME));
+			CarRenderInfo_ReplaceLightMaterial(model, STRINGHASH_MAGGUNMETAL, CarRenderInfo_GetStockLightMaterial(STRINGHASH_MAGGUNMETAL));
+		}
+	}
+}
+
+// 0x74F3BE: edi = front tire CarPartModel*, [esp+0x10] = rear tire CarPartModel*, ecx = LightMaterial_WheelRim (also at [esp+0xB0])
+void __declspec(naked) CarRenderInfo_Render_PaintRimsCodeCave()
+{
+	_asm
+	{
+		pushad
+		push ecx
+		push dword ptr ds:[esp+0x10+0x24] // rear (0x20 from pushad, 4 from push ecx)
+		push edi
+		call CarRenderInfo_Render_PaintRims
+		add esp, 0xC
+		popad
+		mov ecx, dword ptr ds:[esp+0xB0]
+		push 0x74F45A
+		retn
+	}
+}
+
+// Separate rim paints (SeparateRims)
+// The rear rims are painted with CARSLOTID_UL_PAINT_RIM_REAR, or with PAINT_RIM when it's empty.
+// - Texture: the rear rim's texture is composited into DUMMY_SPINNERn (CompositeRim) and mapped in MasterReplacementTextureTable[7].
+//   With the same rim front and rear, entries 6 (front, DUMMY_WHEELn) and 7 have the same original texture and entry 6 always wins,
+//   so entries 6 and 7 are swapped while the rear rims are drawn.
+// - Light material: front and rear rims can be one shared model, so the rear paint's material is put on the model only while the rear rims are drawn.
+// The game's CarPart::GetLightMaterialNameHash, as CarRenderInfo::CarRenderInfo uses it for LightMaterial_WheelRim (Unlimiter's own one defaults to the body paint material)
+unsigned int(__thiscall* CarPart_GetLightMaterialNameHash_Game)(CarPart* carPart) = (unsigned int(__thiscall*)(CarPart*))0x74D130;
+
+#define REAR_RIM_SAVED_MATERIALS 8
+
+struct RearRimDrawState
+{
+	CarRenderInfo* car_render_info;
+	bool swapped_textures;
+	eLightMaterialEntry* entries[REAR_RIM_SAVED_MATERIALS];
+	eLightMaterial* saved_materials[REAR_RIM_SAVED_MATERIALS];
+	int num_saved;
+};
+
+// The light material the rear rims are drawn with: as CarRenderInfo::CarRenderInfo picks LightMaterial_WheelRim, only for a paintable rim
+eLightMaterial* CarRenderInfo_GetRearRimLightMaterial(CarRenderInfo* car_render_info)
+{
+	RideInfo* ride_info = car_render_info->pRideInfo;
+	if (!ride_info) return car_render_info->LightMaterial_WheelRim;
+
+	CarPart* rear_paint = RideInfo_GetPart(ride_info, CARSLOTID_UL_PAINT_RIM_REAR);
+	if (!rear_paint) rear_paint = RideInfo_GetPart(ride_info, CARSLOTID_PAINT_RIM); // Same fallback as CompositeRim
+
+	CarPart* rear_rim = RideInfo_GetPart(ride_info, CARSLOTID_REAR_WHEEL);
+	if (!rear_rim) rear_rim = RideInfo_GetPart(ride_info, CARSLOTID_FRONT_WHEEL);
+	if (!rear_paint || !rear_rim || !(rear_rim->GroupNumber_UpgradeLevel >> 5)) return nullptr;
+
+	unsigned int name_hash = CarPart_GetLightMaterialNameHash_Game(rear_paint);
+	return name_hash ? (eLightMaterial*)elGetLightMaterial(name_hash) : nullptr;
+}
+
+void CarRenderInfo_BeginRearRimDraw(RearRimDrawState* state, CarRenderInfo* car_render_info, CarPartModel* tire_model)
+{
+	state->car_render_info = car_render_info;
+	state->swapped_textures = false;
+	state->num_saved = 0;
+	if (!SeparateRims || !car_render_info) return;
+
+	ReplacementTextureEntry* wheel_entry = &car_render_info->MasterReplacementTextureTable[6];
+	ReplacementTextureEntry* spinner_entry = &car_render_info->MasterReplacementTextureTable[7];
+	if (wheel_entry->hOldNameHash && wheel_entry->hOldNameHash == spinner_entry->hOldNameHash && spinner_entry->hNewNameHash)
+	{
+		std::swap(*wheel_entry, *spinner_entry);
+		state->swapped_textures = true;
+	}
+
+	eModel* model = tire_model ? CarPartModel_GetModel(tire_model) : nullptr;
+	eSolid* solid = model ? model->Solid : nullptr;
+	if (!solid || !solid->LightMaterialTable) return;
+
+	eLightMaterial* rear_material = CarRenderInfo_GetRearRimLightMaterial(car_render_info);
+	for (int i = 0; i < solid->NumLightMaterials && state->num_saved < REAR_RIM_SAVED_MATERIALS; i++)
+	{
+		eLightMaterialEntry* entry = &solid->LightMaterialTable[i];
+		if (entry->NameHash != STRINGHASH_MAGSILVER && entry->NameHash != STRINGHASH_MAGCHROME && entry->NameHash != STRINGHASH_MAGGUNMETAL) continue;
+
+		eLightMaterial* material = rear_material ? rear_material : (UnpaintedRimsUseStockMaterials ? CarRenderInfo_GetStockLightMaterial(entry->NameHash) : nullptr);
+		if (!material || material == entry->LightMaterial) continue;
+
+		state->entries[state->num_saved] = entry;
+		state->saved_materials[state->num_saved] = entry->LightMaterial;
+		state->num_saved++;
+		entry->LightMaterial = material;
+	}
+}
+
+void CarRenderInfo_EndRearRimDraw(RearRimDrawState* state)
+{
+	for (int i = 0; i < state->num_saved; i++) state->entries[i]->LightMaterial = state->saved_materials[i];
+	state->num_saved = 0;
+
+	if (state->swapped_textures)
+	{
+		std::swap(state->car_render_info->MasterReplacementTextureTable[6], state->car_render_info->MasterReplacementTextureTable[7]);
+		state->swapped_textures = false;
+	}
+}
+
+// The original CarRenderInfo::Render's four rear rim draws (rear right, rear left, and their extra rear tire offset draws)
+void __fastcall CarRenderInfo_RenderPart_RearRim(CarRenderInfo* car_render_info, void* EDX_Unused, eView* view, CarPartModel* car_part, bMatrix4* local_to_world, DWORD* light_context, unsigned int flags)
+{
+	RearRimDrawState state;
+	CarRenderInfo_BeginRearRimDraw(&state, car_render_info, car_part);
+	CarRenderInfo_RenderPart(car_render_info, view, car_part, local_to_world, light_context, flags);
+	CarRenderInfo_EndRearRimDraw(&state);
+}
+
+#include "LeftTireTreads.h"
+#include "CarEffectPositions.h"
+
 // Rotating brake discs
 // Brake models hold the rotor and the caliper together. When a car has RotatingBrakeDiscs on, each brake is drawn twice:
 // once with the rotor strips hidden (static, on the brake matrix) and once with everything else hidden (spinning, on the tire matrix).
@@ -2603,7 +2761,7 @@ bool __cdecl eViewPlatInterface_Render_ShouldSkipBrakeStrip(eSolid* solid, BYTE*
 }
 
 // 0x6DACA0: eViewPlatInterface::Render, where a strip whose first texture is DEFAULTALPHA gets skipped
-// eax = first TextureInfo of the strip, esi = strip, [esp+18h] = eSolid
+// eax = first TextureInfo of the strip, esi = strip, [esp+18h] = eSolid, [esp+6Ch] = the strip's 5 TextureInfo*
 void __declspec(naked) eViewPlatInterface_Render_SkipBrakeStripsCodeCave()
 {
 	_asm
@@ -2624,6 +2782,15 @@ void __declspec(naked) eViewPlatInterface_Render_SkipBrakeStripsCodeCave()
 		jnz skip
 
 	keep:
+		cmp RenderingLeftTire, 0
+		je keep_textures
+
+		lea ecx, [esp + 0x6C] // the strip's 5 TextureInfo*
+		push ecx
+		call LeftTireTreads_ReplaceStripTextures
+		add esp, 0x04
+
+	keep_textures:
 		push 0x6DACAB
 		retn
 
@@ -2647,6 +2814,106 @@ bMatrix4* CarRenderInfo_CamberWheelMatrix(bMatrix4* out, bMatrix4* in, unsigned 
 	out->v3.z = z;
 
 	return out;
+}
+
+// [CarRenderInfo] HideNoMarkerSpoiler, HideNoMarkerRoofScoop: the parts are drawn at the car's origin when their marker is missing, skip them instead
+// The spoiler goes on its marker only once upgraded (stock spoilers are modelled in place), so only an upgraded one is skipped
+bool CarRenderInfo_SpoilerMissesMarker(CarRenderInfo* car_render_info)
+{
+	RideInfo* ride_info = car_render_info->pRideInfo;
+	if (!ride_info || !CarConfigs[ride_info->Type].CarRenderInfo.HideNoMarkerSpoiler) return false;
+	CarPart* spoiler_part = ride_info->mPartsTable[CARSLOTID_SPOILER];
+	return spoiler_part && (spoiler_part->GroupNumber_UpgradeLevel >> 5) && !car_render_info->SpoilerPositionMarker;
+}
+
+bool CarRenderInfo_RoofScoopMissesMarker(CarRenderInfo* car_render_info)
+{
+	RideInfo* ride_info = car_render_info->pRideInfo;
+	if (!ride_info || !CarConfigs[ride_info->Type].CarRenderInfo.HideNoMarkerRoofScoop) return false;
+	CarPart* roof_part = ride_info->mPartsTable[CARSLOTID_ROOF];
+	return roof_part && (roof_part->GroupNumber_UpgradeLevel >> 5) && !car_render_info->RoofScoopPositionMarker; // Stock ones are modelled in place, like spoilers
+}
+
+// The garage car's CarRenderInfo (FrontEndRenderingCarList), nullptr while it isn't loaded
+CarRenderInfo* FrontEndRenderingCar_GetCarRenderInfo(int CarTypeID)
+{
+	FrontEndRenderingCar* list = (FrontEndRenderingCar*)_FrontEndRenderingCarList;
+	for (FrontEndRenderingCar* car = *(FrontEndRenderingCar**)list; car && car != list; car = *(FrontEndRenderingCar**)car) // bTNode::Next
+	{
+		CarRenderInfo* car_render_info = car->RenderInfo;
+		if (car_render_info && car_render_info->pRideInfo && car_render_info->pRideInfo->Type == CarTypeID) return car_render_info;
+	}
+	return nullptr;
+}
+
+// Part lists ([CarRenderInfo] HideNoMarkerSpoiler, HideNoMarkerRoofScoop): an upgraded spoiler or roof scoop the garage car has no marker for isn't drawn, so it isn't offered either.
+// part = nullptr: any upgraded part of the slot. Unknown (car not loaded) counts as having the marker.
+bool FrontEndCar_PartMissesMarker(int CarSlotID, CarPart* part)
+{
+	if (part && !(part->GroupNumber_UpgradeLevel >> 5)) return false; // Stock
+	int CarTypeID = FECarRecord_GetType(*(FECarRecord**)_FECarRecord);
+	CarRenderInfoSection& car_config = CarConfigs[CarTypeID].CarRenderInfo;
+	CarRenderInfo* car_render_info = FrontEndRenderingCar_GetCarRenderInfo(CarTypeID);
+	CarRenderInfoExtra* extra = car_render_info ? CarRenderInfo_GetExtra(car_render_info) : nullptr;
+	if (!extra) return false;
+
+	switch (CarSlotID)
+	{
+	case CARSLOTID_SPOILER: // USEMARKER2 spoilers go on SPOILER2 when there is one, else on SPOILER, as in the game
+		if (!car_config.HideNoMarkerSpoiler) return false;
+		if ((!part || CarPart_GetAppliedAttributeIParam(part, CT_bStringHash("USEMARKER2"), 0)) && extra->FindPartMarker(CT_bStringHash("SPOILER2"), SpoilerMarkerSlots)) return false;
+		return !extra->FindPartMarker(CT_bStringHash("SPOILER"), SpoilerMarkerSlots);
+
+	case CARSLOTID_ROOF:
+		if (!car_config.HideNoMarkerRoofScoop) return false;
+		return !extra->FindPartMarker(CT_bStringHash("ROOF_SCOOP"), RoofScoopMarkerSlots);
+	}
+	return false;
+}
+
+// The game's CarRenderInfo::Render, where it draws the spoiler (0x74EE46) and the roof scoop (0x74EF04) at the car's origin, esi = CarRenderInfo
+void __declspec(naked) CarRenderInfo_Render_SpoilerWithoutMarkerCodeCave()
+{
+	_asm
+	{
+		pushad
+		push esi
+		call CarRenderInfo_SpoilerMissesMarker
+		add esp, 4
+		test al, al
+		popad
+		jz DrawSpoiler
+		push 0x74EE86 // Skip it
+		retn
+
+	DrawSpoiler:
+		mov edx, dword ptr[esp + 0x14] // lod
+		mov edi, dword ptr[esi + edx * 4 + 0xEF4] // mCarPartModels[CARSLOTID_SPOILER][0][lod]
+		push 0x74EE51
+		retn
+	}
+}
+
+void __declspec(naked) CarRenderInfo_Render_RoofScoopWithoutMarkerCodeCave()
+{
+	_asm
+	{
+		pushad
+		push esi
+		call CarRenderInfo_RoofScoopMissesMarker
+		add esp, 4
+		test al, al
+		popad
+		jz DrawRoofScoop
+		push 0x74EF4A // Skip it
+		retn
+
+	DrawRoofScoop:
+		mov eax, dword ptr[esp + 0x14] // lod
+		mov edi, dword ptr[esi + eax * 4 + 0x105C] // mCarPartModels[CARSLOTID_ROOF][0][lod]
+		push 0x74EF0F
+		retn
+	}
 }
 
 // NIS cop car doors open and close between their two markers
@@ -2884,7 +3151,7 @@ bool __fastcall CarRenderInfo_Render(CarRenderInfo* car_render_info, void* EDX_U
 	unsigned int body_flags = disable_env_flag | extra_render_flags | body_render_flags;
 
 	// Cars using their damage slots for customization draw every slot as a normal part, even if they got a damage behaviour (vanilla car list)
-	IVehiclePartDamageBehaviour* damage_behaviour = CarConfigs[ride_info->Type].Main.UseDamageSlotsForCustomization ? 0 : car_render_info->mDamageBehaviour;
+	IVehiclePartDamageBehaviour* damage_behaviour = CarConfigs[ride_info->Type].CarRenderInfo.UseDamageSlotsForCustomization ? 0 : car_render_info->mDamageBehaviour;
 	if (damage_behaviour)
 	{
 		if ((view->ID == EVIEW_PLAYER1 || view->ID == EVIEW_PLAYER2) && *(float*)_WorldTimeElapsed > 0.0f)
@@ -2927,8 +3194,14 @@ bool __fastcall CarRenderInfo_Render(CarRenderInfo* car_render_info, void* EDX_U
 		case CARSLOTID_RIGHT_SIDE_MIRROR:
 			if (!reflexion)
 			{
+				// Falls around the middle of the mirror model when broken (SideMirrorsFall)
+				eSolid* solid = model->Solid;
+				bVector3 pivot = solid ? bVector3((solid->AABBMinX + solid->AABBMaxX) * 0.5f, (solid->AABBMinY + solid->AABBMaxY) * 0.5f, (solid->AABBMinZ + solid->AABBMaxZ) * 0.5f) : bVector3();
+				bMatrix4* mirror_local_world = CarFallingParts_GetMatrix(car_render_info, slot == CARSLOTID_LEFT_SIDE_MIRROR ? FALLING_SIDE_MIRROR_LEFT : FALLING_SIDE_MIRROR_RIGHT, nullptr, pivot, biased_local_world);
+				if (!mirror_local_world) continue;
+
 				CarRenderInfo_ReplaceLightMaterial(model, STRINGHASH_CARSKIN, car_render_info->LightMaterial_CarSkin);
-				eViewPlatInterface_Render(view, model, biased_local_world, light_context, body_flags, 0);
+				eViewPlatInterface_Render(view, model, mirror_local_world, light_context, body_flags, 0);
 			}
 			continue;
 
@@ -2949,11 +3222,11 @@ bool __fastcall CarRenderInfo_Render(CarRenderInfo* car_render_info, void* EDX_U
 
 		int draw_part = ride_info->mPartsEnabled[slot];
 		eLightMaterial* light_material = light_material_carskin;
+		if (CarRenderInfo_IsCarbonPart(car_render_info, slot)) light_material = car_render_info->LightMaterial_Carbon; // CarbonHood, and any other IsCarbonFibreSlot part
 
 		switch (slot)
 		{
 		case CARSLOTID_HOOD:
-			if (car_render_info->CarbonHood) light_material = car_render_info->LightMaterial_Carbon;
 			draw_part &= 1;
 			break;
 
@@ -2993,24 +3266,46 @@ bool __fastcall CarRenderInfo_Render(CarRenderInfo* car_render_info, void* EDX_U
 		}
 	}
 
-	// License plates, on their position markers
-	if (car_body_lod <= ride_info->mMaxLicenseLodLevel || reflexion)
+	// License plates, on their position markers (CarLicensePlates_Update)
+	// The original renderer draws the CARFXPOS_LICENSE_PLATE_REAR effect positions only, which frontend cars don't have
+	// Drawn on every LOD with the best one loaded (LOD A), where the game stops at mMaxLicenseLodLevel
+	CarRenderInfoExtra* extra = CarRenderInfo_GetExtra(car_render_info);
+	eModel* plate_model = CarPartModel_GetModel(&car_render_info->mCarPartModels[CARSLOTID_LICENSE_PLATE][0][min_lod]);
+	if (extra && plate_model)
 	{
+		// FRONT/REAR_LICENSE_PLATE markers are turned like the game's effect positions are.
+		// The markers of the plates baked into the meshes (LICENSEPLATE) are in car axes already, X into the car, Y across, Z up,
+		// as the plate model is (facing -X, hanging below its origin): it's centred on them instead.
 		bMatrix4 local_rot;
 		CarRenderInfo_IdentityMatrix(&local_rot);
 		eRotateY(&local_rot, &local_rot, 0x4000);
 
-		CarEmitterPositionList* plate_positions = &car_render_info->EmitterPositionList[27];
-		for (CarEmitterPosition* emitter_position = plate_positions->Head; emitter_position != (CarEmitterPosition*)plate_positions; emitter_position = emitter_position->Next)
+		eSolid* plate_solid = plate_model->Solid;
+		float plate_center_y = plate_solid ? (plate_solid->AABBMinY + plate_solid->AABBMaxY) * 0.5f : 0.0f;
+		float plate_center_z = plate_solid ? (plate_solid->AABBMinZ + plate_solid->AABBMaxZ) * 0.5f : 0.0f;
+
+		for (int side = 0; side < 2; side++)
 		{
-			bMatrix4* part_local_world = eFrameMallocMatrix(1);
-			if (!part_local_world) continue;
+			for (int i = 0; i < extra->NumLicensePlateMarkers[side]; i++)
+			{
+				ePositionMarker* marker = extra->LicensePlateMarkers[side][i];
+				bMatrix4 plate_in_car;
+				if (marker->NameHash == CT_bStringHash("LICENSEPLATE"))
+				{
+					plate_in_car = marker->Matrix;
+					plate_in_car.v3.x -= plate_in_car.v1.x * plate_center_y + plate_in_car.v2.x * plate_center_z;
+					plate_in_car.v3.y -= plate_in_car.v1.y * plate_center_y + plate_in_car.v2.y * plate_center_z;
+					plate_in_car.v3.z -= plate_in_car.v1.z * plate_center_y + plate_in_car.v2.z * plate_center_z;
+				}
+				else eMulMatrix(&plate_in_car, &local_rot, &marker->Matrix);
 
-			eMulMatrix(part_local_world, &local_rot, &emitter_position->PositionMarker->Matrix);
-			eMulMatrix(part_local_world, part_local_world, biased_local_world);
+				// Falls around its marker when broken (LicensePlatesFall)
+				bVector3 pivot(marker->Matrix.v3.x, marker->Matrix.v3.y, marker->Matrix.v3.z);
+				bMatrix4* part_local_world = CarFallingParts_GetMatrix(car_render_info, side == 0 ? FALLING_LICENSE_PLATE_FRONT : FALLING_LICENSE_PLATE_REAR, &plate_in_car, pivot, biased_local_world);
+				if (!part_local_world) continue;
 
-			eModel* plate_model = CarPartModel_GetModel(&car_render_info->mCarPartModels[CARSLOTID_LICENSE_PLATE][0][min_lod]);
-			if (plate_model) eViewPlatInterface_Render(view, plate_model, part_local_world, light_context, body_flags, 0);
+				eViewPlatInterface_Render(view, plate_model, part_local_world, light_context, body_flags, 0);
+			}
 		}
 	}
 
@@ -3033,8 +3328,13 @@ bool __fastcall CarRenderInfo_Render(CarRenderInfo* car_render_info, void* EDX_U
 					eMulMatrix(spoiler_local_world, &car_render_info->SpoilerPositionMarker->Matrix, biased_local_world);
 					spoiler_matrix = spoiler_local_world;
 				}
-				CarRenderInfo_ReplaceLightMaterial(spoiler_model, STRINGHASH_CARSKIN, light_material_spoiler);
-				eViewPlatInterface_Render(view, spoiler_model, spoiler_matrix, light_context, SpoilerUsesBodyRenderFlags ? body_flags : (disable_env_flag | extra_render_flags), 0); // The game leaves body_render_flags out for spoilers
+				else if (CarRenderInfo_SpoilerMissesMarker(car_render_info)) spoiler_matrix = nullptr; // [CarRenderInfo] HideNoMarkerSpoiler
+
+				if (spoiler_matrix)
+				{
+					CarRenderInfo_ReplaceLightMaterial(spoiler_model, STRINGHASH_CARSKIN, light_material_spoiler);
+					eViewPlatInterface_Render(view, spoiler_model, spoiler_matrix, light_context, SpoilerUsesBodyRenderFlags ? body_flags : (disable_env_flag | extra_render_flags), 0); // The game leaves body_render_flags out for spoilers
+				}
 			}
 		}
 	}
@@ -3053,7 +3353,7 @@ bool __fastcall CarRenderInfo_Render(CarRenderInfo* car_render_info, void* EDX_U
 			}
 
 			eModel* roof_scoop_model = CarPartModel_GetModel(&car_render_info->mCarPartModels[CARSLOTID_ROOF][0][car_body_lod]);
-			if (roof_scoop_model)
+			if (roof_scoop_model && !CarRenderInfo_RoofScoopMissesMarker(car_render_info)) // [CarRenderInfo] HideNoMarkerRoofScoop
 			{
 				CarRenderInfo_ReplaceLightMaterial(roof_scoop_model, STRINGHASH_CARSKIN, light_material_roof);
 				eViewPlatInterface_Render(view, roof_scoop_model, roof_matrix, light_context, body_flags, 0);
@@ -3147,7 +3447,9 @@ bool __fastcall CarRenderInfo_Render(CarRenderInfo* car_render_info, void* EDX_U
 
 			bMatrix4* left_tire_flip = (bMatrix4*)_LeftTireRotateZMatrix;
 			unsigned int extra_mirror_flag = 0;
-			if (car_render_info->mMirrorLeftWheels)
+			// With MirrorLeftTireTreads, left wheels are always flipped and their tread is fixed with textures instead,
+			// so mMirrorLeftWheels (set from minus spoke counts) is ignored here. The original renderer still reads it.
+			if (car_render_info->mMirrorLeftWheels && !MirrorLeftTireTreads)
 			{
 				left_tire_flip = (bMatrix4*)_LeftTireMirrorMatrix;
 				extra_mirror_flag = 0x40000;
@@ -3186,6 +3488,9 @@ bool __fastcall CarRenderInfo_Render(CarRenderInfo* car_render_info, void* EDX_U
 					tire_model = &car_render_info->mCarPartModels[CARSLOTID_REAR_WHEEL][0][min_lod + CARPART_LOD_B]; // Rear tires seen edge on
 
 				unsigned int tire_flags = disable_env_flag | extra_render_flags | body_render_flags | (left ? extra_mirror_flag : 0);
+				RenderingLeftTire = MirrorLeftTireTreads && left;
+				RearRimDrawState rear_rim_state;
+				if (rear) CarRenderInfo_BeginRearRimDraw(&rear_rim_state, car_render_info, tire_model); // Rear rim paint
 				CarRenderInfo_RenderPart(car_render_info, view, tire_model, &tire_local_world[wheel], tire_context, tire_flags);
 
 				if (rear && extra_tire_local_world)
@@ -3194,6 +3499,8 @@ bool __fastcall CarRenderInfo_Render(CarRenderInfo* car_render_info, void* EDX_U
 					eMulMatrix(&extra_tire_local_world[wheel - 2], &tire, biased_local_world);
 					CarRenderInfo_RenderPart(car_render_info, view, tire_model, &extra_tire_local_world[wheel - 2], tire_context, tire_flags);
 				}
+				if (rear) CarRenderInfo_EndRearRimDraw(&rear_rim_state);
+				RenderingLeftTire = 0;
 			}
 		}
 	}
@@ -3229,7 +3536,7 @@ bool __fastcall CarRenderInfo_Render(CarRenderInfo* car_render_info, void* EDX_U
 				CarRenderInfo_IdentityMatrix(&mirror);
 				mirror.v1.y = -1.0f;
 
-				bool rotating_discs = CarConfigs[ride_info->Type].Main.RotatingBrakeDiscs;
+				bool rotating_discs = CarConfigs[ride_info->Type].CarRenderInfo.RotatingBrakeDiscs;
 				bMatrix4* rotor_local_world = rotating_discs ? eFrameMallocMatrix(4) : nullptr;
 				DWORD* rotor_light_context = rotating_discs ? (DWORD*)eFrameMalloc(4 * LIGHT_CONTEXT_SIZE) : nullptr;
 				if (!rotor_local_world || !rotor_light_context) rotating_discs = false;

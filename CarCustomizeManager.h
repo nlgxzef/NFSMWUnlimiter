@@ -83,6 +83,16 @@ int __fastcall CarCustomizeManager_GetPartPrice(CarCustomizeManager* _CarCustomi
     return Cost;
 }
 
+// CarCustomizeManager::CanTradeIn leaves paint slots out (no trade-in for paints). The rear rim paint slot (CV) isn't one of them to the game,
+// so buying or removing a rear rim paint would trade the old one in like a body part.
+bool(__thiscall* CarCustomizeManager_CanTradeIn_Game)(CarCustomizeManager* _CarCustomizeManager, SelectablePart* TheSelectablePart) = (bool(__thiscall*)(CarCustomizeManager*, SelectablePart*))0x7A4A40;
+
+bool __fastcall CarCustomizeManager_CanTradeIn(CarCustomizeManager* _CarCustomizeManager, void* EDX_Unused, SelectablePart* TheSelectablePart)
+{
+    if (TheSelectablePart && !TheSelectablePart->PerformancePkg && TheSelectablePart->CarSlotID == CARSLOTID_UL_PAINT_RIM_REAR) return false;
+    return CarCustomizeManager_CanTradeIn_Game(_CarCustomizeManager, TheSelectablePart);
+}
+
 void __declspec(naked) CarCustomizeManager_IsCategoryNew_PartsCodeCave()
 {
     _asm
@@ -277,6 +287,7 @@ void __fastcall CarCustomizeManager_UpdateHeatOnVehicle(CarCustomizeManager* _Ca
             else FECareerRecord_AdjustHeatOnVinylApplied(TheCareerRecord, HeatAdjustMultiplier);
             break;
 		case CARSLOTID_PAINT_RIM:
+		case CARSLOTID_UL_PAINT_RIM_REAR:
             CustomFECoolingValue = CarConfigs[CarType].FECooling.RimPaint;
             if (CustomFECoolingValue != 0.0f) TheCareerRecord->VehicleHeat *= CustomFECoolingValue * HeatAdjustMultiplier;
             else FECareerRecord_AdjustHeatOnRimPaintApplied(TheCareerRecord, HeatAdjustMultiplier);
@@ -460,6 +471,11 @@ bool __fastcall CarCustomizeManager_IsCategoryNew(CarCustomizeManager* _CarCusto
 	case MenuID::Customize_Parts_Attachments: // Attachments
 		SubMenuID = MenuID::Customize_Parts_Attachment0;
 		SubMenuIDMax = MenuID::Customize_Parts_Attachment9;
+		break;
+
+	case MenuID::Customize_Parts_Damage: // Damage parts
+		SubMenuID = MenuID::Customize_Parts_DamageFirst;
+		SubMenuIDMax = MenuID::Customize_Parts_DamageLast;
 		break;
 
 	case MenuID::Customize_Visual_Vinyls: // Vinyls
@@ -843,6 +859,11 @@ bool __fastcall CarCustomizeManager_IsCategoryLocked(CarCustomizeManager* _CarCu
 	case MenuID::Customize_Parts_Attachments: // Attachments
 		SubMenuID = MenuID::Customize_Parts_Attachment0;
 		SubMenuIDMax = MenuID::Customize_Parts_Attachment9;
+		break;
+
+	case MenuID::Customize_Parts_Damage: // Damage parts
+		SubMenuID = MenuID::Customize_Parts_DamageFirst;
+		SubMenuIDMax = MenuID::Customize_Parts_DamageLast;
 		break;
 
 	case MenuID::Customize_Visual_Vinyls: // Vinyls

@@ -26,7 +26,8 @@ void __fastcall CustomizeSpoiler_BuildPartOptionListFromFilter(CustomizeSpoiler*
     for (i = 1; !PartList.IsEmpty(); )
     {
         TheSelectablePart = PartList.RemoveHead();
-        if ((TheSelectablePart->ThePart->GroupNumber_UpgradeLevel & 0x1F) == _CustomizeSpoiler->TheFilter || (TheSelectablePart->ThePart->GroupNumber_UpgradeLevel & 0x1F) == 4)
+        if (((TheSelectablePart->ThePart->GroupNumber_UpgradeLevel & 0x1F) == _CustomizeSpoiler->TheFilter || (TheSelectablePart->ThePart->GroupNumber_UpgradeLevel & 0x1F) == 4)
+            && !FrontEndCar_PartMissesMarker(CARSLOTID_SPOILER, TheSelectablePart->ThePart)) // An upgraded spoiler without its marker isn't drawn ([CarRenderInfo] HideNoMarkerSpoiler)
         {
             UnlockHash = CarCustomizeManager_GetUnlockHash_CarPart(gCarCustomizeManager, TheSelectablePart->ThePart, _CustomizeSpoiler->Category, TheSelectablePart->UpgradeLevel);
             IsInBackroom = CustomizeIsInBackRoom();
@@ -90,6 +91,8 @@ void __fastcall CustomizeSpoiler_Setup(CustomizeSpoiler* _CustomizeSpoiler, void
     FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
     int CarTypeID = FECarRecord_GetType(TheFECarRecord);
 
+    CustomizationScreen_ResetEmptyList();
+
     FEPackage = _CustomizeSpoiler->PackageFilename;
     _CustomizeSpoiler->DisplayHelper.TitleHash = CarConfigs[CarTypeID].Names.PartsSpoilers;
     ArrowL = FEngFindImage(FEPackage, 0x91C4A50u);
@@ -109,4 +112,36 @@ void __fastcall CustomizeSpoiler_Setup(CustomizeSpoiler* _CustomizeSpoiler, void
     }
     CustomizeSpoiler_BuildPartOptionListFromFilter(_CustomizeSpoiler, EDX_Unused, TheActivePart);
     ((void(__thiscall**)(CustomizeSpoiler*))_CustomizeSpoiler->vtable)[3](_CustomizeSpoiler); // +12 RefreshHeader
+
+    // Only stock spoilers are left when the car has no spoiler marker: no groups to switch between
+    if (FrontEndCar_PartMissesMarker(CARSLOTID_SPOILER, nullptr))
+    {
+        if (ArrowL) FEngSetInvisible((FEObject*)ArrowL);
+        if (ArrowR) FEngSetInvisible((FEObject*)ArrowR);
+        FEObject* GroupObject = FEngFindObject(FEPackage, 0x2C3CC2D3);
+        if (GroupObject) FEngSetInvisible(GroupObject);
+        FEObject* RegionGroup = FEngFindObject(FEPackage, CT_bStringHash("REGION GROUP")); // The whole group switcher in Spoilers(_BACKROOM).fng, the group's name (0x78008599) included
+        if (RegionGroup) FEngSetInvisible(RegionGroup);
+    }
+}
+
+void(__thiscall* CustomizeSpoiler_RefreshHeader_Game)(CustomizeSpoiler* _CustomizeSpoiler) = (void(__thiscall*)(CustomizeSpoiler*))0x7B1F30;
+
+// An empty group: 0/0 and no part details (CustomizationScreen_RefreshEmptyList). The game's RefreshHeader hides the price, name and heat groups
+// itself on an empty list and never shows them again, so the helper goes first there to see what was visible.
+void __fastcall CustomizeSpoiler_RefreshHeader(CustomizeSpoiler* _CustomizeSpoiler, void* EDX_Unused)
+{
+    bool IsEmpty = bList_TraversebList(&_CustomizeSpoiler->Options.Options, 0) == _CustomizeSpoiler->Options.iNumBookEnds;
+    if (IsEmpty) CustomizationScreen_RefreshEmptyList(_CustomizeSpoiler, PartListEmptyObjects, sizeof(PartListEmptyObjects) / sizeof(PartListEmptyObjects[0]));
+    CustomizeSpoiler_RefreshHeader_Game(_CustomizeSpoiler);
+    if (!IsEmpty) CustomizationScreen_RefreshEmptyList(_CustomizeSpoiler, PartListEmptyObjects, sizeof(PartListEmptyObjects) / sizeof(PartListEmptyObjects[0]));
+}
+
+void(__thiscall* CustomizeSpoiler_NotificationMessage_Game)(CustomizeSpoiler* _CustomizeSpoiler, DWORD MessageHash, FEObject* FEObject, DWORD param1, DWORD param2) = (void(__thiscall*)(CustomizeSpoiler*, DWORD, FEObject*, DWORD, DWORD))0x7BD560;
+
+void __fastcall CustomizeSpoiler_NotificationMessage(CustomizeSpoiler* _CustomizeSpoiler, void* EDX_Unused, DWORD MessageHash, FEObject* FEObject, DWORD param1, DWORD param2)
+{
+    // L1/R1 switch the spoiler group: hidden with the switcher when the car has no spoiler marker
+    if ((MessageHash == 0x5073EF13 || MessageHash == 0xD9FEEC59) && FrontEndCar_PartMissesMarker(CARSLOTID_SPOILER, nullptr)) return;
+    CustomizeSpoiler_NotificationMessage_Game(_CustomizeSpoiler, MessageHash, FEObject, param1, param2);
 }

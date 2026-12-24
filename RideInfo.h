@@ -531,6 +531,10 @@ void __fastcall RideInfo_SetRandomParts(RideInfo* rideInfo, void* EDX_Unused)
 	// Set all parts as stock first
 	RideInfo_SetStockParts(rideInfo, EDX_Unused);
 
+	// Non-racing car types (cops, traffic etc.) stay stock, also when they race (GRacerInfo::CreateVehicle rolls parts for every racer without a preset ride), unless their config sets CustomRandomParts
+	// Random rims on them weren't drawn
+	if (!IsRacer(CarTypeID) && !CarConfigs[CarTypeID].RandomParts.CustomRandomParts) return;
+
 	// If HPC is present, only randomize the car paint
 	if (HPCCompatibility)
 	{
@@ -694,10 +698,17 @@ void __fastcall RideInfo_SetRandomParts(RideInfo* rideInfo, void* EDX_Unused)
 				RideInfo_SetRandomPart(rideInfo, CARSLOTID_HOOD, -1);
 			}
 			RideInfo_SetRandomPart(rideInfo, CARSLOTID_FRONT_WHEEL, -1);
-			if (RandomRearRimProbability < CarConfigs[rideInfo->Type].RandomParts.RandomRearRimProbability) RideInfo_SetRandomPart(rideInfo, CARSLOTID_REAR_WHEEL, -1);
-			else RideInfo_SetPart(rideInfo, EDX_Unused, CARSLOTID_REAR_WHEEL, RideInfo_GetPart(rideInfo, CARSLOTID_FRONT_WHEEL), 1);
-
 			RideInfo_SetRandomPart(rideInfo, CARSLOTID_PAINT_RIM, -1);
+			if (RandomRearRimProbability < CarConfigs[rideInfo->Type].RandomParts.RandomRearRimProbability)
+			{
+				RideInfo_SetRandomPart(rideInfo, CARSLOTID_REAR_WHEEL, -1);
+				RideInfo_SetRandomPart(rideInfo, CARSLOTID_UL_PAINT_RIM_REAR, -1);
+			}
+			else
+			{ 
+				RideInfo_SetPart(rideInfo, EDX_Unused, CARSLOTID_REAR_WHEEL, RideInfo_GetPart(rideInfo, CARSLOTID_FRONT_WHEEL), 1); 
+				RideInfo_SetPart(rideInfo, EDX_Unused, CARSLOTID_UL_PAINT_RIM_REAR, RideInfo_GetPart(rideInfo, CARSLOTID_PAINT_RIM), 1);
+			}
 			RideInfo_SetRandomPart(rideInfo, CARSLOTID_WINDOW_TINT, -1);
 
 		case 1:
@@ -719,9 +730,18 @@ void __fastcall RideInfo_SetRandomParts(RideInfo* rideInfo, void* EDX_Unused)
 			}
 			RideInfo_SetRandomPart(rideInfo, CARSLOTID_BASE_PAINT, -1);
 			RideInfo_SetRandomPart(rideInfo, CARSLOTID_FRONT_WHEEL, -1);
-			if (RandomRearRimProbability < CarConfigs[rideInfo->Type].RandomParts.RandomRearRimProbability) RideInfo_SetRandomPart(rideInfo, CARSLOTID_REAR_WHEEL, -1);
-			else RideInfo_SetPart(rideInfo, EDX_Unused, CARSLOTID_REAR_WHEEL, RideInfo_GetPart(rideInfo, CARSLOTID_FRONT_WHEEL), 1);
 			RideInfo_SetRandomPart(rideInfo, CARSLOTID_PAINT_RIM, -1);
+			if (RandomRearRimProbability < CarConfigs[rideInfo->Type].RandomParts.RandomRearRimProbability)
+			{
+				RideInfo_SetRandomPart(rideInfo, CARSLOTID_REAR_WHEEL, -1);
+				RideInfo_SetRandomPart(rideInfo, CARSLOTID_UL_PAINT_RIM_REAR, -1);
+			}
+			else
+			{
+				RideInfo_SetPart(rideInfo, EDX_Unused, CARSLOTID_REAR_WHEEL, RideInfo_GetPart(rideInfo, CARSLOTID_FRONT_WHEEL), 1);
+				RideInfo_SetPart(rideInfo, EDX_Unused, CARSLOTID_UL_PAINT_RIM_REAR, RideInfo_GetPart(rideInfo, CARSLOTID_PAINT_RIM), 1);
+			}
+			
 			break;
 		case -1:
 			// Nothing. Bone stock.
@@ -733,16 +753,21 @@ void __fastcall RideInfo_SetRandomParts(RideInfo* rideInfo, void* EDX_Unused)
 	{
 		if (CarConfigs[CarTypeID].RandomParts.Parts[CARSLOTID_BODY]) RideInfo_SetRandomPart(rideInfo, CARSLOTID_BODY, -1);
 		if (CarConfigs[CarTypeID].RandomParts.Parts[CARSLOTID_SPOILER]) RideInfo_SetRandomPart(rideInfo, CARSLOTID_SPOILER, -1);
+		if (CarConfigs[CarTypeID].RandomParts.Parts[CARSLOTID_PAINT_RIM]) RideInfo_SetRandomPart(rideInfo, CARSLOTID_PAINT_RIM, -1);
 		if (CarConfigs[CarTypeID].RandomParts.Parts[CARSLOTID_FRONT_WHEEL])
 		{
 			RideInfo_SetRandomPart(rideInfo, CARSLOTID_FRONT_WHEEL, -1);
 			if (CarConfigs[rideInfo->Type].RandomParts.Parts[CARSLOTID_REAR_WHEEL] && RandomRearRimProbability < CarConfigs[rideInfo->Type].RandomParts.RandomRearRimProbability)
 			{
 				RideInfo_SetRandomPart(rideInfo, CARSLOTID_REAR_WHEEL, -1);
+				
+				if (CarConfigs[CarTypeID].RandomParts.Parts[CARSLOTID_UL_PAINT_RIM_REAR]) RideInfo_SetRandomPart(rideInfo, CARSLOTID_UL_PAINT_RIM_REAR, -1);
+				else RideInfo_SetPart(rideInfo, EDX_Unused, CARSLOTID_UL_PAINT_RIM_REAR, RideInfo_GetPart(rideInfo, CARSLOTID_PAINT_RIM), 1);
 			}
 			else
 			{
 				RideInfo_SetPart(rideInfo, EDX_Unused, CARSLOTID_REAR_WHEEL, RideInfo_GetPart(rideInfo, CARSLOTID_FRONT_WHEEL), 1);
+				RideInfo_SetPart(rideInfo, EDX_Unused, CARSLOTID_UL_PAINT_RIM_REAR, RideInfo_GetPart(rideInfo, CARSLOTID_PAINT_RIM), 1);
 			}
 		}
 		if (CarConfigs[CarTypeID].RandomParts.Parts[CARSLOTID_HOOD]) RideInfo_SetRandomPart(rideInfo, CARSLOTID_HOOD, -1);
@@ -772,7 +797,6 @@ void __fastcall RideInfo_SetRandomParts(RideInfo* rideInfo, void* EDX_Unused)
 			RideInfo_SetRandomPart(rideInfo, CARSLOTID_VINYL_COLOUR0_2, -1);
 			RideInfo_SetRandomPart(rideInfo, CARSLOTID_VINYL_COLOUR0_3, -1);
 		}
-		if (CarConfigs[CarTypeID].RandomParts.Parts[CARSLOTID_PAINT_RIM]) RideInfo_SetRandomPart(rideInfo, CARSLOTID_PAINT_RIM, -1);
 		if (CarConfigs[CarTypeID].RandomParts.Parts[CARSLOTID_WINDOW_TINT]) RideInfo_SetRandomPart(rideInfo, CARSLOTID_WINDOW_TINT, -1);
 		if (CarConfigs[CarTypeID].RandomParts.Parts[CARSLOTID_DECAL_FRONT_WINDOW_TEX0]) RideInfo_SetRandomDecal(rideInfo, EDX_Unused, CARSLOTID_DECAL_FRONT_WINDOW_TEX0, -1);
 		if (CarConfigs[CarTypeID].RandomParts.Parts[CARSLOTID_DECAL_FRONT_WINDOW_TEX1]) RideInfo_SetRandomDecal(rideInfo, EDX_Unused, CARSLOTID_DECAL_FRONT_WINDOW_TEX1, -1);
@@ -862,25 +886,19 @@ void __fastcall RideInfo_SetRandomParts(RideInfo* rideInfo, void* EDX_Unused)
 	}
 }
 
+CarPart* RideInfo_TrafficRandomPaint = nullptr; // Last paint rolled by RideInfo_SetStockParts_Traffic, read by the traffic paint trace
+
 void __fastcall RideInfo_SetStockParts_Traffic(RideInfo* TheRideInfo, void* EDX_Unused)
 {
 	RideInfo_SetStockParts_Game(TheRideInfo);
 
 	int CarTypeID = TheRideInfo->Type;
-	int NumAttemptsPearl = 0;
 
 	if (ShouldRandomizeInTraffic(CarTypeID) && TheRideInfo->mMyCarRenderUsage == 4)
 	{
 		RideInfo_SetRandomPart(TheRideInfo, CARSLOTID_BASE_PAINT, -1); // BASE_PAINT
 
-		CarPart* Part = RideInfo_GetPart(TheRideInfo, CARSLOTID_BASE_PAINT);
-
-		while (CarPart_GetAppliedAttributeUParam(Part, 0xEBB03E66, 0) == 0x03797533) // BRAND_NAME == PEARL
-		{
-			RideInfo_SetRandomPart(TheRideInfo, CARSLOTID_BASE_PAINT, -1); // BASE_PAINT
-			NumAttemptsPearl++;
-			if (NumAttemptsPearl > 10) break;
-		}
+		RideInfo_TrafficRandomPaint = RideInfo_GetPart(TheRideInfo, CARSLOTID_BASE_PAINT);
 	}
 }
 

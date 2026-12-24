@@ -177,6 +177,9 @@ enum CAR_SLOT_ID : int
 	// Unlimiter
 	CARSLOTID_UL_TIRE_TEXTURE = CARSLOTID_HEADLIGHT,
 	CARSLOTID_UL_NEON = CARSLOTID_BRAKELIGHT,
+	CARSLOTID_UL_PAINT_RIM_REAR = CARSLOTID_CV,
+	CARSLOTID_UL_EXHAUST_FLAME = CARSLOTID_MISC,
+	CARSLOTID_UL_TIRE_SMOKE = CARSLOTID_WHEEL_MANUFACTURER
 };
 
 struct CarSlotIDName
@@ -187,6 +190,15 @@ struct CarSlotIDName
 
 CarSlotIDName* CarSlotIDNames = (CarSlotIDName*)0x9044D8;
 int* CarPartSlotMap = (int*)0x9036A0;
+
+// Parts that can be carbon fibre through their CARBONFIBRE attribute, like the game's hoods: the parts menus filter these by material, and the car draws them with the carbon fibre skin
+bool IsCarbonFibreSlot(int CarSlotID)
+{
+	return (CarSlotID >= CARSLOTID_DAMAGE_MODEL_FIRST && CarSlotID < CARSLOTID_DAMAGE_MODEL_LAST) // Damage parts
+		|| CarSlotID == CARSLOTID_BODY || CarSlotID == CARSLOTID_HOOD || CarSlotID == CARSLOTID_ROOF || CarSlotID == CARSLOTID_BASE
+		|| CarSlotID == CARSLOTID_LEFT_SIDE_MIRROR
+		|| (CarSlotID >= CARSLOTID_ATTACHMENT0 && CarSlotID <= CARSLOTID_ATTACHMENT9);
+}
 
 char const* GetCarSlotIDName(int CarSlotID)
 {

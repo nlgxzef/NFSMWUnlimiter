@@ -26,16 +26,7 @@ void __fastcall CustomizeRims_RefreshHeader(CustomizeRims* _CustomizeRims, void*
     char RimNameBuffer[64]; // [esp+4h] [ebp-40h] BYREF
 
     CustomizationScreen_RefreshHeader(_CustomizeRims);
-    if (bList_TraversebList(&_CustomizeRims->Options.Options, 0) == _CustomizeRims->Options.iNumBookEnds) // No rims in brand??
-    {
-        FEObject* SomeObj1 = FEngFindObject(_CustomizeRims->PackageFilename, 0x8D1559A4);
-        FEngSetInvisible(SomeObj1);
-        FEObject* RimNameObj = FEngFindObject(_CustomizeRims->PackageFilename, 0x5E7B09C9);
-        FEngSetInvisible(RimNameObj);
-        FEObject* SomeObj2 = FEngFindObject(_CustomizeRims->PackageFilename, 0xF2492598);
-        FEngSetInvisible(SomeObj2);
-    }
-    else
+    if (!CustomizationScreen_RefreshEmptyList(_CustomizeRims, PartListEmptyObjects, sizeof(PartListEmptyObjects) / sizeof(PartListEmptyObjects[0]))) // An empty list: no rims in brand
     {
         SelectablePart* SelectedPart = ((SelectablePart * (__thiscall**)(CustomizeRims*))_CustomizeRims->vtable)[5](_CustomizeRims); // +0x14 CustomizationScreen::GetSelectedPart
         switch (RimsToCustomize)
@@ -259,6 +250,8 @@ void __fastcall CustomizeRims_Setup(CustomizeRims* _CustomizeRims, void* EDX_Unu
     // Get CarType Info
     FECarRecord* TheFECarRecord = *(FECarRecord**)_FECarRecord;
     int CarTypeID = FECarRecord_GetType(TheFECarRecord);
+
+    CustomizationScreen_ResetEmptyList();
 
     int CurrCategoryID = (_CustomizeRims->Category - MenuID::Customize_Rims_First);
 

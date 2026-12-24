@@ -92,6 +92,7 @@ struct FECustomizationRecord;
 #include "eSolid.h"
 #include "eModelStruct.h"
 #include "eView.h"
+#include "ePoly.h"
 #include "CarPartStruct.h"
 #include "CarPartDatabaseStruct.h"
 #include "RideInfoStruct.h"

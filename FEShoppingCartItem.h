@@ -98,6 +98,7 @@ int __fastcall FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem* _this, i
         result = CarConfigs[CarTypeID].Names.VisualVinyls;
         break;
     case CARSLOTID_PAINT_RIM:
+    case CARSLOTID_UL_PAINT_RIM_REAR:
         result = CarConfigs[CarTypeID].Names.VisualRimPaint;
         break;
     case CARSLOTID_DECAL_FRONT_WINDOW_TEX0:
@@ -164,6 +165,72 @@ int __fastcall FEShoppingCartItem_GetCarPartCatHash(FEShoppingCartItem* _this, i
         break;
     case CARSLOTID_CUSTOM_HUD:
         result = CarConfigs[CarTypeID].Names.VisualCustomGauges;
+        break;
+    case CARSLOTID_DAMAGE_FRONT_WINDOW:
+        result = CarConfigs[CarTypeID].Names.PartsDamageFrontWindow;
+        break;
+    case CARSLOTID_DAMAGE_BODY:
+        result = CarConfigs[CarTypeID].Names.PartsDamageBody;
+        break;
+    case CARSLOTID_DAMAGE_COP_LIGHTS:
+        result = CarConfigs[CarTypeID].Names.PartsDamageCopLights;
+        break;
+    case CARSLOTID_DAMAGE_COP_SPOILER:
+        result = CarConfigs[CarTypeID].Names.PartsDamageCopSpoiler;
+        break;
+    case CARSLOTID_DAMAGE_FRONT_WHEEL:
+        result = CarConfigs[CarTypeID].Names.PartsDamageFrontWheel;
+        break;
+    case CARSLOTID_DAMAGE_LEFT_BRAKELIGHT:
+        result = CarConfigs[CarTypeID].Names.PartsDamageLeftBrakelight;
+        break;
+    case CARSLOTID_DAMAGE_RIGHT_BRAKELIGHT:
+        result = CarConfigs[CarTypeID].Names.PartsDamageRightBrakelight;
+        break;
+    case CARSLOTID_DAMAGE_LEFT_HEADLIGHT:
+        result = CarConfigs[CarTypeID].Names.PartsDamageLeftHeadlight;
+        break;
+    case CARSLOTID_DAMAGE_RIGHT_HEADLIGHT:
+        result = CarConfigs[CarTypeID].Names.PartsDamageRightHeadlight;
+        break;
+    case CARSLOTID_DAMAGE_HOOD:
+        result = CarConfigs[CarTypeID].Names.PartsDamageHood;
+        break;
+    case CARSLOTID_DAMAGE_BUSHGUARD:
+        result = CarConfigs[CarTypeID].Names.PartsDamageBushguard;
+        break;
+    case CARSLOTID_DAMAGE_FRONT_BUMPER:
+        result = CarConfigs[CarTypeID].Names.PartsDamageFrontBumper;
+        break;
+    case CARSLOTID_DAMAGE_RIGHT_DOOR:
+        result = CarConfigs[CarTypeID].Names.PartsDamageRightDoor;
+        break;
+    case CARSLOTID_DAMAGE_RIGHT_REAR_DOOR:
+        result = CarConfigs[CarTypeID].Names.PartsDamageRightRearDoor;
+        break;
+    case CARSLOTID_DAMAGE_TRUNK:
+        result = CarConfigs[CarTypeID].Names.PartsDamageTrunk;
+        break;
+    case CARSLOTID_DAMAGE_REAR_BUMPER:
+        result = CarConfigs[CarTypeID].Names.PartsDamageRearBumper;
+        break;
+    case CARSLOTID_DAMAGE_REAR_LEFT_WINDOW:
+        result = CarConfigs[CarTypeID].Names.PartsDamageRearLeftWindow;
+        break;
+    case CARSLOTID_DAMAGE_FRONT_LEFT_WINDOW:
+        result = CarConfigs[CarTypeID].Names.PartsDamageFrontLeftWindow;
+        break;
+    case CARSLOTID_DAMAGE_FRONT_RIGHT_WINDOW:
+        result = CarConfigs[CarTypeID].Names.PartsDamageFrontRightWindow;
+        break;
+    case CARSLOTID_DAMAGE_REAR_RIGHT_WINDOW:
+        result = CarConfigs[CarTypeID].Names.PartsDamageRearRightWindow;
+        break;
+    case CARSLOTID_DAMAGE_LEFT_DOOR:
+        result = CarConfigs[CarTypeID].Names.PartsDamageLeftDoor;
+        break;
+    case CARSLOTID_DAMAGE_LEFT_REAR_DOOR:
+        result = CarConfigs[CarTypeID].Names.PartsDamageLeftRearDoor;
         break;
     default:
         result = 0;
@@ -589,6 +656,8 @@ void __fastcall FEShoppingCartItem_DrawPartName(FEShoppingCartItem* cartItem, vo
             return;
         case CARSLOTID_BASE_PAINT:
         case CARSLOTID_PAINT_RIM:
+        case CARSLOTID_UL_PAINT_RIM_REAR:
+            if (!TheSelectablePart->ThePart) goto LABEL_66; // Rim paint Stock swatch (CustomizePaint_CreateRimPaintStockSwatch): "Return to stock"
             PaintTypeNameHash = 0xB6763CDE;         // CP_FILTER_GLOSS
             PaintBrandNameHash = CarPart_GetAppliedAttributeUParam(TheSelectablePart->ThePart, 0xEBB03E66, 0);// BRAND_NAME
             

@@ -17,6 +17,7 @@ CarPart* __fastcall CarPartDatabase_NewGetCarPart_Hook(CarPartDatabase* CarPartD
 	{
 	case CARSLOTID_BASE_PAINT:
 	case CARSLOTID_PAINT_RIM:
+	case CARSLOTID_UL_PAINT_RIM_REAR:
 	case CARSLOTID_VINYL_COLOUR0_0:
 	case CARSLOTID_VINYL_COLOUR0_1:
 	case CARSLOTID_VINYL_COLOUR0_2:

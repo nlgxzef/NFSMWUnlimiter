@@ -2,7 +2,7 @@
  * The MIT License (MIT)
  * Copyright (c) 2018 Danijel Durakovic
  * Copyright (c) 2023 Lovro Pleše
- * Copyright (c) 2023 Anil "nlgxzef" Gezergen
+ * Copyright (c) 2023-2027 Anil "nlgxzef" Gezergen
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy of
  * this software and associated documentation files (the "Software"), to deal in
@@ -25,7 +25,7 @@
 
  ///////////////////////////////////////////////////////////////////////////////
  //
- //  /mINI/ v0.9.15
+ //  /mINI-Extra/ v0.9.20e
  //  An INI file reader and writer for the modern age.
  //
  ///////////////////////////////////////////////////////////////////////////////
@@ -86,6 +86,9 @@
 #define MINI_INI_H_
 
 #include <string>
+#include <string_view>
+#include <cstdio>
+#include <cstdint>
 #include <sstream>
 #include <algorithm>
 #include <utility>
@@ -93,9 +96,11 @@
 #include <vector>
 #include <memory>
 #include <fstream>
-#include <sys/stat.h>
 #include <cctype>
 #include <filesystem>
+#ifdef _WIN32
+#include <share.h>
+#endif
 
 namespace mINI
 {
@@ -112,14 +117,6 @@ namespace mINI
 			str.erase(str.find_last_not_of("\"") + 1);
 			str.erase(0, str.find_first_not_of("\""));
 		}
-#ifndef MINI_CASE_SENSITIVE
-		inline void toLower(std::string& str)
-		{
-			std::transform(str.begin(), str.end(), str.begin(), [](const char c) {
-				return static_cast<char>(std::tolower(c));
-				});
-		}
-#endif
 		inline void replace(std::string& str, std::string const& a, std::string const& b)
 		{
 			if (!a.empty())
@@ -132,6 +129,43 @@ namespace mINI
 				}
 			}
 		}
+		inline std::string_view trimView(std::string_view str)
+		{
+			auto first = str.find_first_not_of(whitespaceDelimiters);
+			if (first == std::string_view::npos) return std::string_view();
+			return str.substr(first, str.find_last_not_of(whitespaceDelimiters) - first + 1);
+		}
+		inline char keyChar(char c)
+		{
+#ifndef MINI_CASE_SENSITIVE
+			if (c >= 'A' && c <= 'Z') return static_cast<char>(c + ('a' - 'A'));
+#endif
+			return c;
+		}
+		// Keys are case insensitive, but they are stored as they were written
+		struct KeyHash
+		{
+			using is_transparent = void;
+			std::size_t operator()(std::string_view str) const
+			{
+				std::uint32_t hash = 2166136261u;
+				for (char c : str) hash = (hash ^ static_cast<unsigned char>(keyChar(c))) * 16777619u;
+				return hash;
+			}
+		};
+		struct KeyEqual
+		{
+			using is_transparent = void;
+			bool operator()(std::string_view a, std::string_view b) const
+			{
+				if (a.size() != b.size()) return false;
+				for (std::size_t i = 0; i < a.size(); ++i)
+				{
+					if (keyChar(a[i]) != keyChar(b[i])) return false;
+				}
+				return true;
+			}
+		};
 #ifdef _WIN32
 		const char* const endl = "\r\n";
 #else
@@ -143,7 +177,7 @@ namespace mINI
 	class INIMap
 	{
 	private:
-		using T_DataIndexMap = std::unordered_map<std::string, std::size_t>;
+		using T_DataIndexMap = std::unordered_map<std::string, std::size_t, INIStringUtil::KeyHash, INIStringUtil::KeyEqual>;
 		using T_DataItem = std::pair<std::string, T>;
 		using T_DataContainer = std::vector<T_DataItem>;
 		using T_MultiArgs = typename std::vector<std::pair<std::string, T>>;
@@ -151,9 +185,9 @@ namespace mINI
 		T_DataIndexMap dataIndexMap;
 		T_DataContainer data;
 
-		inline std::size_t setEmpty(std::string& key)
+		std::size_t setEmpty(std::string& key)
 		{
-			std::size_t index = data.size();
+			const std::size_t index = data.size();
 			dataIndexMap[key] = index;
 			data.emplace_back(key, T());
 			return index;
@@ -162,37 +196,33 @@ namespace mINI
 	public:
 		using const_iterator = typename T_DataContainer::const_iterator;
 
-		INIMap() { }
+		INIMap() = default;
 
-		INIMap(INIMap const& other)
+		INIMap(INIMap const& other) : dataIndexMap(other.dataIndexMap), data(other.data)
 		{
-			std::size_t data_size = other.data.size();
-			for (std::size_t i = 0; i < data_size; ++i)
-			{
-				auto const& key = other.data[i].first;
-				auto const& obj = other.data[i].second;
-				data.emplace_back(key, obj);
-			}
-			dataIndexMap = T_DataIndexMap(other.dataIndexMap);
 		}
 
-		T& operator[](std::string key)
+		INIMap& operator=(INIMap const& other) = default;
+		INIMap(INIMap&& other) noexcept = default; // Without it, sections get copied when the list grows
+		INIMap& operator=(INIMap&& other) noexcept = default;
+
+		// nullptr if there's no such key
+		[[nodiscard]] T* find(std::string_view key)
 		{
-			INIStringUtil::trim(key);
-#ifndef MINI_CASE_SENSITIVE
-			INIStringUtil::toLower(key);
-#endif
-			auto it = dataIndexMap.find(key);
-			bool hasIt = (it != dataIndexMap.end());
-			std::size_t index = (hasIt) ? it->second : setEmpty(key);
-			return data[index].second;
+			if (data.empty()) return nullptr;
+			auto it = dataIndexMap.find(INIStringUtil::trimView(key));
+			return (it != dataIndexMap.end()) ? &data[it->second].second : nullptr;
 		}
-		T get(std::string key) const
+		T& operator[](std::string_view keyView)
+		{
+			if (T* found = find(keyView)) return *found;
+			std::string key(keyView);
+			INIStringUtil::trim(key);
+			return data[setEmpty(key)].second;
+		}
+		[[nodiscard]] T get(std::string key) const
 		{
 			INIStringUtil::trim(key);
-#ifndef MINI_CASE_SENSITIVE
-			INIStringUtil::toLower(key);
-#endif
 			auto it = dataIndexMap.find(key);
 			if (it == dataIndexMap.end())
 			{
@@ -200,20 +230,14 @@ namespace mINI
 			}
 			return T(data[it->second].second);
 		}
-		bool has(std::string key) const
+		[[nodiscard]] bool has(std::string key) const
 		{
 			INIStringUtil::trim(key);
-#ifndef MINI_CASE_SENSITIVE
-			INIStringUtil::toLower(key);
-#endif
 			return (dataIndexMap.count(key) == 1);
 		}
 		void set(std::string key, T obj)
 		{
 			INIStringUtil::trim(key);
-#ifndef MINI_CASE_SENSITIVE
-			INIStringUtil::toLower(key);
-#endif
 			auto it = dataIndexMap.find(key);
 			if (it != dataIndexMap.end())
 			{
@@ -237,9 +261,6 @@ namespace mINI
 		bool remove(std::string key)
 		{
 			INIStringUtil::trim(key);
-#ifndef MINI_CASE_SENSITIVE
-			INIStringUtil::toLower(key);
-#endif
 			auto it = dataIndexMap.find(key);
 			if (it != dataIndexMap.end())
 			{
@@ -263,12 +284,12 @@ namespace mINI
 			data.clear();
 			dataIndexMap.clear();
 		}
-		std::size_t size() const
+		[[nodiscard]] std::size_t size() const
 		{
 			return data.size();
 		}
-		const_iterator begin() const { return data.begin(); }
-		const_iterator end() const { return data.end(); }
+		[[nodiscard]] const_iterator begin() const { return data.begin(); }
+		[[nodiscard]] const_iterator end() const { return data.end(); }
 	};
 
 	using INIStructure = INIMap<INIMap<std::string>>;
@@ -295,7 +316,7 @@ namespace mINI
 			{
 				return PDataType::PDATA_NONE;
 			}
-			char firstCharacter = line[0];
+			const char firstCharacter = line[0];
 			if (firstCharacter == ';' || firstCharacter == '#')
 			{
 				return PDataType::PDATA_COMMENT;
@@ -359,6 +380,8 @@ namespace mINI
 					}
 				}
 
+				if (equalsAt + 1 > line.size()) return PDataType::PDATA_UNKNOWN; // The "=" is in the comment
+
 				auto key = line.substr(0, equalsAt);
 				INIStringUtil::trim(key);
 				INIStringUtil::replace(key, "\\=", "=");
@@ -370,6 +393,52 @@ namespace mINI
 				return PDataType::PDATA_KEYVALUE;
 			}
 			return PDataType::PDATA_UNKNOWN;
+		}
+
+		inline std::string_view cutComment(std::string_view line)
+		{
+			line = line.substr(0, line.find_first_of(";#"));
+			auto commentAt = line.find('/');
+			if (commentAt != std::string_view::npos && commentAt + 1 < line.size() && line[commentAt + 1] == '/')
+			{
+				line = line.substr(0, commentAt);
+			}
+			return line;
+		}
+
+		// Same as parseLine, but doesn't copy anything. The key can still have "\=" in it
+		inline PDataType parseLineView(std::string_view line, std::string_view& key, std::string_view& value)
+		{
+			line = INIStringUtil::trimView(line);
+			if (line.empty()) return PDataType::PDATA_NONE;
+			if (line[0] == ';' || line[0] == '#') return PDataType::PDATA_COMMENT;
+			if (line.size() >= 2 && line[0] == '/' && line[1] == '/') return PDataType::PDATA_COMMENT;
+			if (line[0] == '[')
+			{
+				line = cutComment(line);
+				auto closingBracketAt = line.find_last_of(']');
+				if (closingBracketAt != std::string_view::npos)
+				{
+					key = INIStringUtil::trimView(line.substr(1, closingBracketAt - 1));
+					return PDataType::PDATA_SECTION;
+				}
+			}
+			auto equalsAt = line.find('=');
+			while (equalsAt != std::string_view::npos && equalsAt > 0 && line[equalsAt - 1] == '\\')
+			{
+				equalsAt = line.find('=', equalsAt + 1);
+			}
+			if (equalsAt == std::string_view::npos) return PDataType::PDATA_UNKNOWN;
+
+			line = cutComment(line);
+			if (equalsAt + 1 > line.size()) return PDataType::PDATA_UNKNOWN; // The "=" is in the comment
+
+			key = INIStringUtil::trimView(line.substr(0, equalsAt));
+			value = INIStringUtil::trimView(line.substr(equalsAt + 1));
+			auto first = value.find_first_not_of('"');
+			if (first == std::string_view::npos) value = std::string_view();
+			else value = value.substr(first, value.find_last_not_of('"') - first + 1);
+			return PDataType::PDATA_KEYVALUE;
 		}
 	}
 
@@ -406,20 +475,21 @@ namespace mINI
 				isBOM = false;
 			}
 			std::string fileContents;
-			fileContents.resize(fileSize);
+			const std::size_t contentSize = (isBOM ? fileSize - 3 : fileSize);
+			fileContents.resize(contentSize);
 			fileReadStream.seekg(isBOM ? 3 : 0, std::ios::beg);
-			fileReadStream.read(&fileContents[0], fileSize);
+			fileReadStream.read(fileContents.data(), contentSize);
 			fileReadStream.close();
 			T_LineData output;
-			if (fileSize == 0)
+			if (contentSize == 0)
 			{
 				return output;
 			}
 			std::string buffer;
 			buffer.reserve(50);
-			for (std::size_t i = 0; i < fileSize; ++i)
+			for (std::size_t i = 0; i < contentSize; ++i)
 			{
-				char& c = fileContents[i];
+				const char& c = fileContents[i];
 				if (c == '\n')
 				{
 					output.emplace_back(buffer);
@@ -436,15 +506,15 @@ namespace mINI
 		}
 
 	public:
-		INIReader(std::u8string const& filename, bool keepLineData = false)
+		INIReader(std::filesystem::path const& filename, bool keepLineData = false)
 		{
-			fileReadStream.open(std::filesystem::path(filename), std::ios::in | std::ios::binary);
+			fileReadStream.open(filename, std::ios::in | std::ios::binary);
 			if (keepLineData)
 			{
 				lineData = std::make_shared<T_LineData>();
 			}
 		}
-		~INIReader() { }
+		~INIReader() = default;
 
 		bool operator>>(INIStructure& data)
 		{
@@ -452,7 +522,7 @@ namespace mINI
 			{
 				return false;
 			}
-			T_LineData fileLines = readFile();
+			const T_LineData fileLines = readFile();
 			std::string section;
 			bool inSection = false;
 			INIParser::T_ParseValues parseData;
@@ -495,11 +565,11 @@ namespace mINI
 	public:
 		bool prettyPrint = false;
 
-		INIGenerator(std::u8string const& filename)
+		INIGenerator(std::filesystem::path const& filename)
 		{
-			fileWriteStream.open(std::filesystem::path(filename), std::ios::out | std::ios::binary);
+			fileWriteStream.open(filename, std::ios::out | std::ios::binary);
 		}
-		~INIGenerator() { }
+		~INIGenerator() = default;
 
 		bool operator<<(INIStructure const& data)
 		{
@@ -507,7 +577,7 @@ namespace mINI
 			{
 				return false;
 			}
-			if (!data.size())
+			if (data.size() == 0U)
 			{
 				return true;
 			}
@@ -520,7 +590,7 @@ namespace mINI
 					<< "["
 					<< section
 					<< "]";
-				if (collection.size())
+				if (collection.size() != 0U)
 				{
 					fileWriteStream << INIStringUtil::endl;
 					auto it2 = collection.begin();
@@ -561,9 +631,9 @@ namespace mINI
 		using T_LineData = std::vector<std::string>;
 		using T_LineDataPtr = std::shared_ptr<T_LineData>;
 
-		std::u8string filename;
+		std::filesystem::path filename;
 
-		T_LineData getLazyOutput(T_LineDataPtr const& lineData, INIStructure& data, INIStructure& original)
+		T_LineData getLazyOutput(T_LineDataPtr const& lineData, INIStructure& data, INIStructure& original) const
 		{
 			T_LineData output;
 			INIParser::T_ParseValues parseData;
@@ -699,7 +769,7 @@ namespace mINI
 				{
 					continue;
 				}
-				if (prettyPrint && output.size() > 0 && !output.back().empty())
+				if (prettyPrint && !output.empty() && !output.back().empty())
 				{
 					output.emplace_back();
 				}
@@ -722,16 +792,15 @@ namespace mINI
 	public:
 		bool prettyPrint = false;
 
-		INIWriter(std::u8string const& filename)
-			: filename(filename)
+		INIWriter(std::filesystem::path filename)
+			: filename(std::move(filename))
 		{
 		}
-		~INIWriter() { }
+		~INIWriter() = default;
 
 		bool operator<<(INIStructure& data)
 		{
-			bool fileExists = std::filesystem::exists(filename);
-			if (!fileExists)
+			if (!std::filesystem::exists(filename))
 			{
 				INIGenerator generator(filename);
 				generator.prettyPrint = prettyPrint;
@@ -743,7 +812,8 @@ namespace mINI
 			bool fileIsBOM = false;
 			{
 				INIReader reader(filename, true);
-				if ((readSuccess = reader >> originalData))
+				readSuccess = reader >> originalData;
+				if (readSuccess)
 				{
 					lineData = reader.getLines();
 					fileIsBOM = reader.isBOM;
@@ -754,7 +824,7 @@ namespace mINI
 				return false;
 			}
 			T_LineData output = getLazyOutput(lineData, data, originalData);
-			std::ofstream fileWriteStream(std::filesystem::path(filename), std::ios::out | std::ios::binary);
+			std::ofstream fileWriteStream(filename, std::ios::out | std::ios::binary);
 			if (fileWriteStream.is_open())
 			{
 				if (fileIsBOM) {
@@ -765,7 +835,7 @@ namespace mINI
 					};
 					fileWriteStream.write(utf8_BOM, 3);
 				}
-				if (output.size())
+				if (!output.empty())
 				{
 					auto line = output.begin();
 					for (;;)
@@ -787,22 +857,70 @@ namespace mINI
 	class INIFile
 	{
 	private:
-		std::u8string filename;
+		std::filesystem::path filename;
+
+		// Reads the file in one go and parses it in place. INIReader is only needed to write the file back
+		bool readFast(INIStructure& data) const
+		{
+#ifdef _WIN32
+			FILE* file = _wfsopen(filename.c_str(), L"rb", _SH_DENYNO); // Other programs can have it open
+#else
+			FILE* file = std::fopen(filename.c_str(), "rb");
+#endif
+			if (!file) return false;
+
+			std::setvbuf(file, nullptr, _IONBF, 0);
+			std::fseek(file, 0, SEEK_END);
+			long fileSize = std::ftell(file);
+			std::fseek(file, 0, SEEK_SET);
+			std::string contents;
+			if (fileSize > 0)
+			{
+				contents.resize(fileSize);
+				contents.resize(std::fread(&contents[0], 1, fileSize, file));
+			}
+			std::fclose(file);
+
+			if (contents.starts_with("\xEF\xBB\xBF")) contents.erase(0, 3);
+			std::erase_if(contents, [](char c) { return c == '\0' || c == '\r'; });
+
+			std::string_view rest = contents;
+			std::string_view key, value;
+			INIMap<std::string>* section = nullptr;
+			while (!rest.empty())
+			{
+				auto lineEnd = rest.find('\n');
+				auto parseResult = INIParser::parseLineView(rest.substr(0, lineEnd), key, value);
+				if (parseResult == INIParser::PDataType::PDATA_SECTION)
+				{
+					section = &data[key];
+				}
+				else if (section && parseResult == INIParser::PDataType::PDATA_KEYVALUE)
+				{
+					if (key.find("\\=") != std::string_view::npos)
+					{
+						std::string unescaped(key);
+						INIStringUtil::replace(unescaped, "\\=", "=");
+						(*section)[unescaped] = value;
+					}
+					else (*section)[key] = value;
+				}
+				if (lineEnd == std::string_view::npos) break;
+				rest.remove_prefix(lineEnd + 1);
+			}
+			return true;
+		}
 
 	public:
-		INIFile(std::u8string const& filename)
-			: filename(filename)
+		INIFile(std::filesystem::path filename)
+			: filename(std::move(filename))
 		{ }
 
-		INIFile(std::string const& filename)
-			: filename(std::filesystem::path(filename).u8string())
-		{ }
-
-		~INIFile() { }
+		~INIFile() = default;
 
 		bool read(INIStructure& data) const
 		{
-			if (data.size())
+			if (data.size() != 0U)
 			{
 				data.clear();
 			}
@@ -810,8 +928,7 @@ namespace mINI
 			{
 				return false;
 			}
-			INIReader reader(filename);
-			return reader >> data;
+			return readFast(data);
 		}
 		bool generate(INIStructure const& data, bool pretty = false) const
 		{
@@ -832,6 +949,16 @@ namespace mINI
 			INIWriter writer(filename);
 			writer.prettyPrint = pretty;
 			return writer << data;
+		}
+
+		bool rename(std::filesystem::path const& newfilename)
+		{
+			if (newfilename.empty())
+			{
+				return false;
+			}
+			filename = newfilename;
+			return true;
 		}
 	};
 }
